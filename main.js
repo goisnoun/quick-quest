@@ -321,7 +321,11 @@ const FIELD = {
   SRC_H: 750,       // 切り出す帯の高さ
   SPEED: 340,       // スクロール速度（1080基準px/秒）
   SPRITE: 150,      // パーティの表示サイズ
-  PARTY_Y: 640,     // パーティの中心 Y
+  // 隊列（縦一列）：通路の中央 x=540。絨毯は x=220〜860、柱は x≒258〜350 と 688〜780 なので、
+  // 幅150のキャラ（x=465〜615）は柱にも絨毯の外にもかからない。
+  PARTY_X: 540,     // 隊列の中心 X
+  PARTY_HEAD_Y: 340, // 先頭（勇者）の中心 Y
+  PARTY_GAP: 165,   // 隊列の間隔（キャラ同士が重ならない）
   BOX: 124,         // 宝箱の表示サイズ
   HIT_PAD: 36,      // タップ判定の余白
 };
@@ -422,18 +426,19 @@ screens.field = {
       }
     });
 
-    // パーティ（勇者が先頭＝左端、交互に足踏み）
-    const n = state.party.length;
-    const gap = 160;
-    const startX = W / 2 - ((n - 1) * gap) / 2;
-    state.party.forEach((no, i) => {
-      const frame = ((walkFrame + i) % 2) + 1;
+    // パーティ（ドラクエ方式の縦一列：先頭が勇者、後ろに仲間3人）
+    // 背景・宝箱より後に描くので、柱や宝箱に隠れることはない。
+    // 後ろの仲間から描き、万一重なっても前のキャラが上に来るようにする。
+    const s = FIELD.SPRITE;
+    const maxY = H - s / 2;   // 画面下端で切れない位置
+    for (let i = state.party.length - 1; i >= 0; i--) {
+      const no = state.party[i];
+      const frame = ((walkFrame + i) % 2) + 1; // 交互に足踏み
       const img = cachedImage(spriteUrl(no, frame));
-      if (img && img.naturalWidth) {
-        const s = FIELD.SPRITE;
-        ctx.drawImage(img, startX + i * gap - s / 2, FIELD.PARTY_Y - s / 2, s, s);
-      }
-    });
+      if (!img || !img.naturalWidth) continue;
+      const cy = Math.min(Math.max(FIELD.PARTY_HEAD_Y + i * FIELD.PARTY_GAP, s / 2), maxY);
+      ctx.drawImage(img, FIELD.PARTY_X - s / 2, cy - s / 2, s, s);
+    }
   },
 
   openBox(box) {
@@ -449,7 +454,8 @@ screens.field = {
     // 宝箱の位置にポップアップ
     const pop = document.createElement('div');
     pop.className = 'popup';
-    const px = Math.min(Math.max(box.x, 230), FIELD.W - 230);
+    // 隊列（中央の縦一列）にかぶらないよう、宝箱のある側の左右どちらかに寄せて出す
+    const px = box.x < FIELD.PARTY_X ? 232 : FIELD.W - 232;
     pop.style.left = `${(px / FIELD.W) * 100}%`;
     pop.style.top = `${(Math.max(box.y, 80) / FIELD.H) * 100}%`;
     pop.innerHTML = `${item.name}<br><b>こうげき +${item.bonus}</b>`;
