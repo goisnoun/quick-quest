@@ -1,0 +1,343 @@
+/* =========================================================
+   クイッククエスト 縦切り試作 スタイル
+   ゲーム画面は 1080×1920（素材の比率 9:16）を基準座標にして、
+   --u（= 画面幅/1080）を掛けて配置する。最大幅 480px で中央寄せ。
+   ========================================================= */
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: #1a1410; /* 居間の暗がり */
+  color: #fff;
+  font-family: "Hiragino Maru Gothic ProN", "Hiragino Kaku Gothic ProN", "Meiryo", "MS Gothic", monospace;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100dvh;
+}
+
+#game {
+  position: relative;
+  width: min(480px, 100vw, calc(100dvh * 9 / 16));
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  container-type: inline-size;
+  background: #000;
+  box-shadow: 0 0 0 4px #3a2a1c, 0 0 40px rgba(0, 0, 0, .8);
+}
+
+/* 基準単位：1080座標系の 1 */
+.screen { --u: calc(100cqw / 1080); }
+
+img { image-rendering: pixelated; -webkit-user-drag: none; }
+.sprite { image-rendering: pixelated; display: block; pointer-events: none; }
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* ---------- 画面切替 ---------- */
+.screen {
+  position: absolute;
+  inset: 0;
+  display: none;
+  font-size: calc(44 * var(--u));
+  line-height: 1.5;
+}
+.screen.active { display: block; }
+
+/* ---------- ファミコン風の窓とボタン ---------- */
+.fc-window {
+  background: #000;
+  border: calc(12 * var(--u)) solid #fff;
+  border-radius: calc(18 * var(--u));
+  box-shadow: 0 0 0 calc(6 * var(--u)) #000;
+  padding: calc(24 * var(--u)) calc(32 * var(--u));
+}
+
+.fc-button {
+  display: block;
+  background: #000;
+  color: #fff;
+  border: calc(10 * var(--u)) solid #fff;
+  border-radius: calc(16 * var(--u));
+  box-shadow: 0 0 0 calc(6 * var(--u)) #000, 0 calc(12 * var(--u)) 0 calc(6 * var(--u)) #000;
+  padding: calc(20 * var(--u)) calc(48 * var(--u));
+  font-size: calc(52 * var(--u));
+  letter-spacing: .1em;
+}
+.fc-button:active { transform: translateY(calc(8 * var(--u))); box-shadow: 0 0 0 calc(6 * var(--u)) #000; }
+
+/* ---------- 1. タイトル ---------- */
+#screen-title {
+  background: #fff; /* ロゴ画像の地色に合わせる */
+  color: #001c58;
+  text-align: center;
+}
+.title-logo {
+  position: absolute;
+  left: calc(20 * var(--u));
+  top: calc(560 * var(--u));
+  width: calc(1040 * var(--u));
+}
+.title-sub {
+  position: absolute;
+  left: 0; right: 0;
+  top: calc(900 * var(--u));
+  font-size: calc(38 * var(--u));
+  color: #7a6a58;
+}
+.title-start {
+  position: absolute;
+  left: 50%;
+  top: calc(1180 * var(--u));
+  transform: translateX(-50%);
+  animation: blink 1.2s steps(1) infinite;
+}
+.title-start:active { transform: translate(-50%, calc(8 * var(--u))); }
+.title-start:disabled { opacity: .4; animation: none; }
+.title-level {
+  position: absolute;
+  left: 0; right: 0;
+  bottom: calc(80 * var(--u));
+  font-size: calc(34 * var(--u));
+  color: #001c58;
+}
+.title-status {
+  position: absolute;
+  left: 0; right: 0;
+  top: calc(1420 * var(--u));
+  font-size: calc(32 * var(--u));
+  color: #a00028;
+}
+@keyframes blink { 0%, 70% { opacity: 1; } 71%, 100% { opacity: .55; } }
+
+/* ---------- 2. 勇者選択 ---------- */
+#screen-hero {
+  background:
+    repeating-linear-gradient(0deg, transparent 0 calc(62 * var(--u)), rgba(0,0,0,.25) calc(62 * var(--u)) calc(64 * var(--u))),
+    #001c58;
+}
+.hero-head {
+  position: absolute;
+  left: calc(120 * var(--u)); right: calc(120 * var(--u));
+  top: calc(200 * var(--u));
+  text-align: center;
+  font-size: calc(52 * var(--u));
+}
+.hero-cards {
+  position: absolute;
+  left: calc(60 * var(--u)); right: calc(60 * var(--u));
+  top: calc(560 * var(--u));
+  display: flex;
+  justify-content: space-between;
+}
+.hero-card {
+  width: calc(450 * var(--u));
+  height: calc(600 * var(--u));
+  background: #000;
+  border: calc(12 * var(--u)) solid #fff;
+  border-radius: calc(18 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(30 * var(--u));
+}
+.hero-card .sprite { width: calc(288 * var(--u)); height: calc(288 * var(--u)); }
+.hero-name { font-size: calc(48 * var(--u)); }
+.hero-card.last { border-color: #ffd23c; }
+.hero-card.picked { background: #a00028; border-color: #ffd23c; }
+.hero-card:active { transform: translateY(calc(8 * var(--u))); }
+.hero-foot {
+  position: absolute;
+  left: calc(80 * var(--u)); right: calc(80 * var(--u));
+  top: calc(1360 * var(--u));
+  text-align: center;
+  font-size: calc(40 * var(--u));
+}
+
+/* ---------- HUD（背景画像に描かれた LV / AP / MP の横に数値を載せる） ---------- */
+.hud { position: absolute; left: 0; top: 0; width: 100%; height: calc(116 * var(--u)); z-index: 3; pointer-events: none; }
+.hud-val {
+  position: absolute;
+  top: calc(26 * var(--u));
+  font-size: calc(62 * var(--u));
+  line-height: 1;
+  font-weight: bold;
+  color: #fff;
+  text-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 #000;
+  font-variant-numeric: tabular-nums;
+}
+.hud-lv { left: calc(178 * var(--u)); }
+.hud-ap { left: calc(556 * var(--u)); top: calc(46 * var(--u)); }
+.hud-mp { left: calc(896 * var(--u)); }
+.hud-cap {
+  position: absolute;
+  left: calc(556 * var(--u));
+  top: calc(8 * var(--u));
+  font-size: calc(26 * var(--u));
+  line-height: 1;
+  color: #ffd23c;
+}
+.hud-ap.bump { animation: bump .4s; }
+@keyframes bump { 0% { transform: scale(1); color: #ffd23c; } 40% { transform: scale(1.4); color: #ffd23c; } 100% { transform: scale(1); } }
+
+/* ---------- 3. 酒場ルーレット ---------- */
+#screen-tavern {
+  background: #4a0022 url("assets/img/slot_background.png") no-repeat top center / 100% auto;
+}
+.tavern-top {
+  position: absolute;
+  left: calc(240 * var(--u)); width: calc(608 * var(--u));
+  top: calc(160 * var(--u)); height: calc(90 * var(--u));
+  display: flex; align-items: center; justify-content: center;
+  font-size: calc(46 * var(--u));
+}
+.slots { position: absolute; inset: 0; pointer-events: none; }
+.slot {
+  position: absolute;
+  top: calc(480 * var(--u));
+  width: calc(252 * var(--u));
+  height: calc(348 * var(--u));
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+.slot[data-i="0"] { left: calc(55 * var(--u)); }
+.slot[data-i="1"] { left: calc(415 * var(--u)); }
+.slot[data-i="2"] { left: calc(773 * var(--u)); }
+.slot .sprite { width: calc(220 * var(--u)); height: calc(220 * var(--u)); margin-bottom: calc(10 * var(--u)); }
+.slot.spinning .sprite { filter: blur(calc(1.5 * var(--u))); }
+.slot-name {
+  width: 100%;
+  background: rgba(0, 0, 0, .78);
+  font-size: calc(32 * var(--u));
+  line-height: calc(70 * var(--u));
+  height: calc(70 * var(--u));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+.slot.stopped { animation: stopflash .35s; }
+.slot.stopped .slot-name { background: #a00028; }
+@keyframes stopflash { 0% { transform: translateY(calc(-16 * var(--u))); } 50% { transform: translateY(calc(6 * var(--u))); } 100% { transform: none; } }
+
+.tavern-hero {
+  position: absolute;
+  left: calc(230 * var(--u));
+  top: calc(1090 * var(--u));
+}
+.tavern-hero .sprite { width: calc(176 * var(--u)); height: calc(176 * var(--u)); }
+
+.reset-btn {
+  position: absolute;
+  left: calc(850 * var(--u));
+  top: calc(1110 * var(--u));
+  width: calc(150 * var(--u));
+  height: calc(150 * var(--u));
+  box-shadow: 0 0 0 calc(6 * var(--u)) #000;
+}
+.reset-btn img { width: 100%; height: 100%; display: block; }
+
+.msg-box {
+  position: absolute;
+  left: calc(46 * var(--u)); width: calc(988 * var(--u));
+  top: calc(1296 * var(--u)); height: calc(420 * var(--u));
+  padding: calc(30 * var(--u)) calc(40 * var(--u));
+}
+.tavern-msg { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(30 * var(--u)); text-align: center; }
+.depart-btn { width: calc(560 * var(--u)); animation: blink 1.2s steps(1) infinite; }
+.depart-btn img { width: 100%; display: block; }
+.depart-btn:active { transform: translateY(calc(8 * var(--u))); }
+
+/* ---------- 4. 移動・宝箱フェーズ ---------- */
+#screen-field {
+  background: #000 url("assets/img/adventure1.png") no-repeat top center / 100% auto;
+}
+#field-canvas {
+  position: absolute;
+  left: 0;
+  top: calc(118 * var(--u));
+  width: 100%;
+  height: calc(1162 * var(--u));
+  image-rendering: pixelated;
+  touch-action: none;
+}
+.field-popups {
+  position: absolute;
+  left: 0; top: calc(118 * var(--u));
+  width: 100%; height: calc(1162 * var(--u));
+  pointer-events: none;
+  overflow: hidden;
+}
+.popup {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: #000;
+  border: calc(8 * var(--u)) solid #fff;
+  border-radius: calc(12 * var(--u));
+  padding: calc(8 * var(--u)) calc(20 * var(--u));
+  font-size: calc(36 * var(--u));
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+  animation: popup 1.4s ease-out forwards;
+}
+.popup b { color: #ffd23c; font-size: calc(48 * var(--u)); }
+@keyframes popup {
+  0% { transform: translate(-50%, -30%) scale(.6); opacity: 0; }
+  15% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+  25% { transform: translate(-50%, -50%) scale(1); }
+  75% { opacity: 1; }
+  100% { transform: translate(-50%, -140%); opacity: 0; }
+}
+.field-msg { font-size: calc(40 * var(--u)); }
+.time-bar {
+  height: calc(24 * var(--u));
+  border: calc(4 * var(--u)) solid #fff;
+  margin-bottom: calc(20 * var(--u));
+}
+#time-bar-fill { height: 100%; width: 100%; background: #ffd23c; }
+#field-msg { white-space: pre-line; }
+
+/* ---------- 5. 仮の結果画面 ---------- */
+#screen-result {
+  background:
+    repeating-linear-gradient(0deg, transparent 0 calc(62 * var(--u)), rgba(0,0,0,.25) calc(62 * var(--u)) calc(64 * var(--u))),
+    #4a0022;
+  display: none;
+  padding: calc(120 * var(--u)) calc(60 * var(--u));
+}
+#screen-result.active { display: flex; flex-direction: column; gap: calc(40 * var(--u)); align-items: stretch; }
+.result-head { text-align: center; font-size: calc(52 * var(--u)); }
+.result-party { display: flex; justify-content: space-around; padding: calc(20 * var(--u)) calc(10 * var(--u)); }
+.result-member { display: flex; flex-direction: column; align-items: center; width: 25%; }
+.result-member .sprite { width: calc(176 * var(--u)); height: calc(176 * var(--u)); }
+.result-member span { font-size: calc(28 * var(--u)); line-height: 1.3; text-align: center; word-break: break-all; }
+.result-items { flex: 1; min-height: 0; overflow-y: auto; }
+.result-label { color: #ffd23c; margin-bottom: calc(10 * var(--u)); }
+#result-items { list-style: none; font-size: calc(40 * var(--u)); }
+#result-items li::before { content: "▶ "; }
+#result-items li.none::before { content: ""; }
+.result-total { text-align: center; font-size: calc(56 * var(--u)); }
+#result-total { color: #ffd23c; }
+#btn-to-title { align-self: center; }

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#001c58">
+  <title>クイッククエスト</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="game">
+
+    <!-- 1. タイトル -->
+    <section id="screen-title" class="screen">
+      <img class="title-logo" src="assets/img/quick-quest-logo.png" alt="QUICK QUEST">
+      <p class="title-sub">― じっかの いまで あそぼう ―</p>
+      <button type="button" id="btn-title-start" class="fc-button title-start">▶ スタート</button>
+      <p class="title-level">プレイヤーレベル <span id="title-level">1</span></p>
+      <p id="title-status" class="title-status"></p>
+    </section>
+
+    <!-- 2. 勇者選択 -->
+    <section id="screen-hero" class="screen">
+      <div class="fc-window hero-head">ゆうしゃを えらんでね</div>
+      <div class="hero-cards">
+        <button type="button" class="hero-card" data-no="1">
+          <img class="sprite" alt="">
+          <span class="hero-name"></span>
+        </button>
+        <button type="button" class="hero-card" data-no="2">
+          <img class="sprite" alt="">
+          <span class="hero-name"></span>
+        </button>
+      </div>
+      <div class="fc-window hero-foot">えらんだ ゆうしゃが<br>パーティの せんとうに なるよ</div>
+    </section>
+
+    <!-- 3. 酒場ルーレット -->
+    <section id="screen-tavern" class="screen">
+      <div class="hud">
+        <span class="hud-val hud-lv" data-hud="lv"></span>
+        <span class="hud-cap hud-ap-cap">こうげき</span>
+        <span class="hud-val hud-ap" data-hud="ap"></span>
+        <span class="hud-val hud-mp" data-hud="mp"></span>
+      </div>
+      <div class="tavern-top" id="tavern-top">なかまを えらぼう！</div>
+      <div class="slots">
+        <button type="button" class="slot" data-i="0"><img class="sprite" alt=""><span class="slot-name"></span></button>
+        <button type="button" class="slot" data-i="1"><img class="sprite" alt=""><span class="slot-name"></span></button>
+        <button type="button" class="slot" data-i="2"><img class="sprite" alt=""><span class="slot-name"></span></button>
+      </div>
+      <div class="tavern-hero">
+        <img class="sprite" id="tavern-hero-img" alt="">
+      </div>
+      <button type="button" id="btn-reset" class="reset-btn" aria-label="リセット">
+        <img src="assets/img/reset-button.png" alt="RESET">
+      </button>
+      <div class="msg-box tavern-msg">
+        <p id="tavern-msg">スロットを タップして なかまを とめよう</p>
+        <button type="button" id="btn-depart" class="depart-btn" hidden>
+          <img src="assets/img/startbutton.png" alt="しゅっぱつする">
+        </button>
+      </div>
+    </section>
+
+    <!-- 4. 移動・宝箱フェーズ -->
+    <section id="screen-field" class="screen">
+      <div class="hud">
+        <span class="hud-val hud-lv" data-hud="lv"></span>
+        <span class="hud-cap hud-ap-cap">こうげき合計</span>
+        <span class="hud-val hud-ap" data-hud="ap"></span>
+        <span class="hud-val hud-mp" data-hud="mp"></span>
+      </div>
+      <canvas id="field-canvas" width="1080" height="1162"></canvas>
+      <div id="field-popups" class="field-popups"></div>
+      <div class="msg-box field-msg">
+        <div class="time-bar"><div id="time-bar-fill"></div></div>
+        <p id="field-msg"></p>
+      </div>
+    </section>
+
+    <!-- 5. 仮の結果画面（次回「ザコ戦・魔王戦」に差し替え予定） -->
+    <section id="screen-result" class="screen">
+      <div class="fc-window result-head">ぼうけんの きろく</div>
+      <div class="fc-window result-party" id="result-party"></div>
+      <div class="fc-window result-items">
+        <p class="result-label">てにいれた もの</p>
+        <ul id="result-items"></ul>
+      </div>
+      <div class="fc-window result-total">こうげき合計 <span id="result-total">0</span></div>
+      <button type="button" id="btn-to-title" class="fc-button">タイトルへ もどる</button>
+    </section>
+
+  </div>
+  <script src="main.js"></script>
+</body>
+</html>
