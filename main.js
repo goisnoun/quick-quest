@@ -19,7 +19,10 @@ const LS_LEVEL = 'qq_playerLevel';
 const LS_HERO = 'qq_hero';
 
 const IMG = {
-  fieldBg: 'assets/img/adventure1.png',
+  // 移動フェーズの背景候補（プレイごとにランダム）。読み込めたものだけ使う。
+  // adventure2・3 は後から追加予定。無ければ adventure1 だけで動く。
+  // 追加する背景も adventure1 と同じ 1080×1920 のレイアウト（上にHUD、下にメッセージ窓）を想定。
+  fieldBgs: ['assets/img/adventure1.png', 'assets/img/adventure2.png', 'assets/img/adventure3.png'],
   box: 'assets/img/map_box.png',
   reset: 'assets/img/reset-button.png',
   reset2: 'assets/img/reset2.png',
@@ -175,6 +178,39 @@ function bumpHudAp(screenId) {
   el.classList.add('bump');
 }
 
+/* キャラ絵（_1/_2 の両方）の不透明部分の上端・下端を 0〜1 の割合で返す（隊列の間隔計算用） */
+const boundsCache = new Map();
+function spriteBounds(no) {
+  if (boundsCache.has(no)) return boundsCache.get(no);
+  let top = 1;
+  let bottom = 0;
+  [1, 2].forEach((frame) => {
+    const img = cachedImage(spriteUrl(no, frame));
+    if (!img || !img.naturalWidth) return;
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const cx = c.getContext('2d');
+    cx.drawImage(img, 0, 0);
+    let data;
+    try { data = cx.getImageData(0, 0, w, h).data; } catch (e) { return; }
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (data[(y * w + x) * 4 + 3] > 16) {
+          top = Math.min(top, y / h);
+          bottom = Math.max(bottom, (y + 1) / h);
+          break;
+        }
+      }
+    }
+  });
+  const b = bottom > top ? { top, bottom } : { top: 0, bottom: 1 };
+  boundsCache.set(no, b);
+  return b;
+}
+
 const sumStat = (nos, key) => nos.reduce((s, no) => s + (state.byNo.get(no)?.[key] || 0), 0);
 
 /* =========================================================
@@ -325,7 +361,7 @@ const FIELD = {
   // 幅150のキャラ（x=465〜615）は柱にも絨毯の外にもかからない。
   PARTY_X: 540,     // 隊列の中心 X
   PARTY_HEAD_Y: 700, // 先頭（勇者）の中心 Y。進行方向（下）の先頭なので一番下
-  PARTY_GAP: 105,   // 隊列の間隔（ドラクエ風に少し重なるくらい密着）
+  PARTY_MARGIN: 2,  // 隊列の隙間（絵の不透明部分どうしの間。重なりゼロで最小）
   BOX: 124,         // 宝箱の表示サイズ
   HIT_PAD: 36,      // タップ判定の余白
 };
@@ -335,6 +371,17 @@ screens.field = {
     const canvas = $('#field-canvas');
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
+
+    // 背景をランダムに1枚選ぶ（読み込めた候補の中から）
+    const bgs = IMG.fieldBgs.filter((url) => cachedImage(url)?.naturalWidth);
+    this.bgUrl = bgs.length ? pick(bgs) : IMG.fieldBgs[0];
+    $('#screen-field').style.backgroundImage = `url("${this.bgUrl}")`; // HUD・メッセージ窓の部分
+
+    // 隊列の位置：まずは絵の枠どうしを重ねない並びにしておき、
+    // 絵の不透明部分の範囲がわかったら、重ならないギリギリまで詰める
+    this.partyY = this.layoutParty(state.party.map(() => ({ top: 0, bottom: 1 })));
+    Promise.all(state.party.flatMap((no) => [loadImage(spriteUrl(no, 1)), loadImage(spriteUrl(no, 2))]))
+      .then(() => { this.partyY = this.layoutParty(state.party.map((no) => spriteBounds(no))); });
 
     state.items = [];
     state.attackTotal = sumStat(state.party, 'attack');
@@ -398,7 +445,7 @@ screens.field = {
   },
 
   draw(ctx, scroll, boxes) {
-    const bg = cachedImage(IMG.fieldBg);
+    const bg = cachedImage(this.bgUrl);
     const { W, H, SRC_TOP, SRC_H } = FIELD;
     const period = SRC_H * 2;
     ctx.fillStyle = '#000';
@@ -431,15 +478,30 @@ screens.field = {
     // 先頭（勇者）が一番下、仲間はその上に続く。重なったときは画面の下（手前）の
     // キャラが上に来るよう、後ろの仲間から順に描く。
     const s = FIELD.SPRITE;
-    const maxY = H - s / 2;   // 画面下端で切れない位置
     for (let i = state.party.length - 1; i >= 0; i--) {
       const no = state.party[i];
       const frame = ((walkFrame + i) % 2) + 1; // 交互に足踏み
       const img = cachedImage(spriteUrl(no, frame));
       if (!img || !img.naturalWidth) continue;
-      const cy = Math.min(Math.max(FIELD.PARTY_HEAD_Y - i * FIELD.PARTY_GAP, s / 2), maxY);
-      ctx.drawImage(img, FIELD.PARTY_X - s / 2, cy - s / 2, s, s);
+      ctx.drawImage(img, FIELD.PARTY_X - s / 2, this.partyY[i] - s / 2, s, s);
     }
+  },
+
+  // 隊列の中心 Y を求める。bounds[i] は各キャラの絵の不透明部分（0〜1 の割合、上端・下端）。
+  // 前のキャラの絵の上端に、後ろのキャラの絵の下端がちょうど接する（＋わずかな隙間）位置に置く。
+  layoutParty(bounds) {
+    const s = FIELD.SPRITE;
+    const ys = [FIELD.PARTY_HEAD_Y];
+    for (let i = 1; i < bounds.length; i++) {
+      const frontTop = ys[i - 1] - s / 2 + bounds[i - 1].top * s;
+      const backBottomFromCenter = -s / 2 + bounds[i].bottom * s;
+      ys.push(frontTop - FIELD.PARTY_MARGIN - backBottomFromCenter);
+    }
+    // 画面の上下で切れないよう、必要なら隊列全体をずらす（間隔は変えない）
+    const top = Math.min(...ys) - s / 2;
+    const bottom = Math.max(...ys) + s / 2;
+    const shift = top < 0 ? -top : bottom > FIELD.H ? FIELD.H - bottom : 0;
+    return ys.map((y) => y + shift);
   },
 
   openBox(box) {
@@ -528,7 +590,7 @@ async function boot() {
   }
 
   // 背景・宝箱・勇者は待ってから開始、仲間の絵は裏で読み込む
-  await Promise.all([loadImage(IMG.fieldBg), loadImage(IMG.box), loadImage(IMG.reset2), preloadCharaSprites(HERO_NOS)]);
+  await Promise.all([...IMG.fieldBgs.map(loadImage), loadImage(IMG.box), loadImage(IMG.reset2), preloadCharaSprites(HERO_NOS)]);
   status.textContent = '';
   startBtn.disabled = false;
   startBtn.addEventListener('click', () => go('hero'));
