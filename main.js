@@ -312,7 +312,7 @@ screens.tavern = {
 /* =========================================================
    4. 移動・宝箱フェーズ
    adventure1.png の通路部分（HUDとメッセージ窓を除いた帯）を
-   上下反転しながら交互に並べて、継ぎ目なく下方向へスクロールさせる。
+   上下反転しながら交互に並べて、継ぎ目なく上方向へスクロールさせる（パーティは画面の上から下へ進む）。
    ========================================================= */
 const FIELD = {
   W: 1080,
@@ -324,8 +324,8 @@ const FIELD = {
   // 隊列（縦一列）：通路の中央 x=540。絨毯は x=220〜860、柱は x≒258〜350 と 688〜780 なので、
   // 幅150のキャラ（x=465〜615）は柱にも絨毯の外にもかからない。
   PARTY_X: 540,     // 隊列の中心 X
-  PARTY_HEAD_Y: 340, // 先頭（勇者）の中心 Y
-  PARTY_GAP: 165,   // 隊列の間隔（キャラ同士が重ならない）
+  PARTY_HEAD_Y: 700, // 先頭（勇者）の中心 Y。進行方向（下）の先頭なので一番下
+  PARTY_GAP: 105,   // 隊列の間隔（ドラクエ風に少し重なるくらい密着）
   BOX: 124,         // 宝箱の表示サイズ
   HIT_PAD: 36,      // タップ判定の余白
 };
@@ -375,13 +375,13 @@ screens.field = {
         let x;
         do { x = 80 + Math.random() * (FIELD.W - 160); } while (Math.abs(x - lastX) < 200);
         lastX = x;
-        boxes.push({ x, y: -FIELD.BOX });
+        boxes.push({ x, y: FIELD.H + FIELD.BOX }); // 画面の下から現れる
         nextSpawn = 1.0 + Math.random() * 1.2;
       }
       // 宝箱を背景と一緒に流す／通り過ぎたら消す
       for (let i = boxes.length - 1; i >= 0; i--) {
-        boxes[i].y += FIELD.SPEED * dt;
-        if (boxes[i].y > FIELD.H + FIELD.BOX) boxes.splice(i, 1);
+        boxes[i].y -= FIELD.SPEED * dt; // 背景と一緒に上へ流れる
+        if (boxes[i].y < -FIELD.BOX) boxes.splice(i, 1);
       }
 
       this.draw(ctx, scroll, boxes);
@@ -406,7 +406,7 @@ screens.field = {
 
     if (bg && bg.complete && bg.naturalWidth) {
       const offset = scroll % period;
-      for (let y0 = offset - period; y0 < H; y0 += period) {
+      for (let y0 = -offset; y0 < H; y0 += period) { // 世界が上へ流れる
         // 通常の帯
         ctx.drawImage(bg, 0, SRC_TOP, W, SRC_H, 0, Math.floor(y0), W, SRC_H);
         // 上下反転した帯（つなぎ目が一致する）
@@ -428,7 +428,8 @@ screens.field = {
 
     // パーティ（ドラクエ方式の縦一列：先頭が勇者、後ろに仲間3人）
     // 背景・宝箱より後に描くので、柱や宝箱に隠れることはない。
-    // 後ろの仲間から描き、万一重なっても前のキャラが上に来るようにする。
+    // 先頭（勇者）が一番下、仲間はその上に続く。重なったときは画面の下（手前）の
+    // キャラが上に来るよう、後ろの仲間から順に描く。
     const s = FIELD.SPRITE;
     const maxY = H - s / 2;   // 画面下端で切れない位置
     for (let i = state.party.length - 1; i >= 0; i--) {
@@ -436,7 +437,7 @@ screens.field = {
       const frame = ((walkFrame + i) % 2) + 1; // 交互に足踏み
       const img = cachedImage(spriteUrl(no, frame));
       if (!img || !img.naturalWidth) continue;
-      const cy = Math.min(Math.max(FIELD.PARTY_HEAD_Y + i * FIELD.PARTY_GAP, s / 2), maxY);
+      const cy = Math.min(Math.max(FIELD.PARTY_HEAD_Y - i * FIELD.PARTY_GAP, s / 2), maxY);
       ctx.drawImage(img, FIELD.PARTY_X - s / 2, cy - s / 2, s, s);
     }
   },
@@ -457,7 +458,7 @@ screens.field = {
     // 隊列（中央の縦一列）にかぶらないよう、宝箱のある側の左右どちらかに寄せて出す
     const px = box.x < FIELD.PARTY_X ? 232 : FIELD.W - 232;
     pop.style.left = `${(px / FIELD.W) * 100}%`;
-    pop.style.top = `${(Math.max(box.y, 80) / FIELD.H) * 100}%`;
+    pop.style.top = `${(Math.min(Math.max(box.y, 80), FIELD.H - 80) / FIELD.H) * 100}%`;
     pop.innerHTML = `${item.name}<br><b>こうげき +${item.bonus}</b>`;
     pop.addEventListener('animationend', () => pop.remove());
     $('#field-popups').appendChild(pop);
