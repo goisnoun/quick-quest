@@ -79,16 +79,73 @@
       </div>
     </section>
 
-    <!-- 5. 仮の結果画面（次回「ザコ戦・魔王戦」に差し替え予定） -->
+    <!-- 5. ザコ戦 -->
+    <section id="screen-zako" class="screen">
+      <div class="hud">
+        <span class="hud-val hud-lv" data-hud="lv"></span>
+        <span class="hud-cap hud-ap-cap">こうげき合計</span>
+        <span class="hud-val hud-ap" data-hud="ap"></span>
+        <span class="hud-val hud-mp" data-hud="mp"></span>
+      </div>
+      <div id="zako-arena" class="zako-arena"></div>
+      <div id="zako-flash" class="flash"></div>
+      <div id="zako-banner" class="banner"></div>
+      <div class="msg-box zako-msg">
+        <div class="time-bar"><div class="time-fill" id="zako-time"></div></div>
+        <p class="zako-stats">たおした <span id="zako-kills">0</span>　けいけんち <span id="zako-exp">0</span></p>
+        <p class="zako-next">つぎの レベルまで <span id="zako-next">0</span></p>
+        <div class="nuke-row">
+          <div class="nuke-gauge"><div id="nuke-fill"></div></div>
+          <button type="button" id="btn-nuke" class="nuke-btn" disabled>ぜんたい<br>しょうめつ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. 魔王戦 -->
+    <section id="screen-boss" class="screen">
+      <div class="hud">
+        <span class="hud-val hud-lv" data-hud="lv"></span>
+        <span class="hud-cap hud-ap-cap">こうげき合計</span>
+        <span class="hud-val hud-ap" data-hud="ap"></span>
+        <span class="hud-val hud-mp" data-hud="mp"></span>
+      </div>
+      <div class="boss-name" id="boss-name"></div>
+      <div class="boss-hp"><div class="boss-hp-lost" id="boss-hp-lost"></div><span id="boss-hp-text"></span></div>
+      <button type="button" class="boss-window" id="boss-window" aria-label="まおうを こうげき">
+        <img id="boss-img" alt="">
+      </button>
+      <div id="boss-popups" class="boss-popups"></div>
+      <div id="boss-flash" class="flash"></div>
+      <div id="boss-banner" class="banner"></div>
+      <div class="msg-box boss-msg">
+        <div class="boss-count"><span class="boss-count-cap">のこり</span><span id="boss-count">10.0</span></div>
+        <p id="boss-msg"></p>
+      </div>
+      <!-- ひかりの玉：カメラ映像を丸くくりぬいて常時表示。周りのリングが超必殺技ゲージ -->
+      <button type="button" class="orb" id="orb" aria-label="ちょうひっさつわざ">
+        <video id="orb-video" playsinline muted autoplay></video>
+        <span class="orb-fallback" id="orb-fallback">ちょう<br>ひっさつ</span>
+      </button>
+    </section>
+
+    <!-- 7. 結果画面 -->
     <section id="screen-result" class="screen">
-      <div class="fc-window result-head">ぼうけんの きろく</div>
+      <div class="fc-window result-head" id="result-head">ぼうけんの きろく</div>
       <div class="fc-window result-party" id="result-party"></div>
+      <div class="fc-window result-score">
+        <p class="result-label">スコア</p>
+        <p class="result-score-num"><span id="result-score">0</span><span id="result-best-flag" class="best-flag"></span></p>
+        <ul id="result-breakdown" class="result-breakdown"></ul>
+      </div>
       <div class="fc-window result-items">
-        <p class="result-label">てにいれた もの</p>
+        <p class="result-label">てにいれた もの（こうげき合計 <span id="result-total">0</span>）</p>
         <ul id="result-items"></ul>
       </div>
-      <div class="fc-window result-total">こうげき合計 <span id="result-total">0</span></div>
-      <button type="button" id="btn-to-title" class="fc-button">タイトルへ もどる</button>
+      <p class="result-level" id="result-level"></p>
+      <div class="result-buttons">
+        <button type="button" id="btn-retry" class="fc-button">もういちど</button>
+        <button type="button" id="btn-to-title" class="fc-button">タイトルへ</button>
+      </div>
     </section>
 
   </div>
