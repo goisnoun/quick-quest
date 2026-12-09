@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#001c58">
   <title>クイッククエスト</title>
   <!-- CSS/JS の ?v= は更新のたびに変える（スマホに古いファイルが残ってページと食い違うのを防ぐ） -->
-  <link rel="stylesheet" href="style.css?v=20261210c">
+  <link rel="stylesheet" href="style.css?v=20261210d">
 </head>
 <body>
   <div id="game">
@@ -50,14 +50,18 @@
         <button type="button" class="slot" data-i="1"><img class="sprite" alt=""><span class="slot-name"></span></button>
         <button type="button" class="slot" data-i="2"><img class="sprite" alt=""><span class="slot-name"></span></button>
       </div>
+      <!-- 背景画像のメッセージ窓を床で隠して、窓を下へずらす -->
+      <div class="tavern-floor"></div>
       <div class="tavern-hero">
         <img class="sprite" id="tavern-hero-img" alt="">
       </div>
       <!-- 自社バナー枠（表示 320×60px）のプレースホルダー。リセットボタンの左。画像とリンク先は仮 -->
+      <!-- バナー枠の左横の正方形スペース（用途は後で決める。当面は空の枠） -->
+      <div class="ad-square" id="ad-square"></div>
       <a class="ad-banner" id="ad-banner" href="https://note.com/" target="_blank" rel="noopener">
         <span>バナー枠 320×60（仮）</span>
       </a>
-      <div class="msg-box tavern-msg">
+      <div class="fc-window tavern-msg">
         <p id="tavern-msg">スロットを タップして なかまを とめよう</p>
         <div id="tavern-bonus" class="tavern-bonus" hidden></div>
         <button type="button" id="btn-depart" class="depart-btn" hidden>
@@ -75,8 +79,9 @@
       </div>
       <canvas id="field-canvas" width="1080" height="1162"></canvas>
       <div id="field-popups" class="field-popups"></div>
+      <!-- タイムゲージ：AP/MP のバーのすぐ下 -->
+      <div class="time-bar field-time"><div id="time-bar-fill"></div></div>
       <div class="msg-box field-msg">
-        <div class="time-bar"><div id="time-bar-fill"></div></div>
         <p id="field-msg"></p>
       </div>
     </section>
@@ -89,7 +94,7 @@
         <span class="hud-val hud-mp" data-hud="mp"></span>
       </div>
       <div id="zako-arena" class="zako-arena">
-        <canvas id="zako-trail" class="zako-trail" width="540" height="551"></canvas>
+        <canvas id="zako-trail" class="zako-trail" width="540" height="479"></canvas>
       </div>
       <div id="zako-combo" class="zako-combo"></div>
       <div id="zako-flash" class="flash"></div>
@@ -99,11 +104,11 @@
         <div class="time-bar"><div class="time-fill" id="zako-time"></div></div>
         <p class="zako-stats">たおした <span id="zako-kills">0</span>　レベル <span id="zako-lvup">+0</span>　EXP <span id="zako-exp">0/10</span></p>
         <p class="zako-next">コンボ <span id="zako-combo-now">0</span>（さいこう <span id="zako-combo-max">0</span>）</p>
-        <div class="nuke-row">
-          <div class="nuke-gauge"><div id="nuke-fill"></div></div>
-          <button type="button" id="btn-nuke" class="nuke-btn" disabled>ぜんたい<br>しょうめつ</button>
-        </div>
       </div>
+      <!-- 全体消滅ゲージ：魔王戦のひかりの玉と同じ場所。満タンで玉をタップ（カメラは使わない） -->
+      <button type="button" class="orb no-camera" id="btn-nuke" aria-label="ぜんたいしょうめつ" disabled>
+        <span class="orb-fallback">ぜんたい<br>しょうめつ</span>
+      </button>
     </section>
 
     <!-- 6. 魔王戦 -->
@@ -128,14 +133,16 @@
       <div id="boss-banner" class="banner"></div>
       <div id="boss-intro" class="scene-dark"></div>
       <div id="boss-appear" class="msg-window boss-appear"></div>
+      <!-- 制限時間：画面の上 -->
+      <div class="boss-count"><span class="boss-count-cap">のこり</span><span id="boss-count">10.0</span></div>
       <div class="msg-box boss-msg">
-        <div class="boss-count"><span class="boss-count-cap">のこり</span><span id="boss-count">10.0</span></div>
         <p id="boss-msg"></p>
       </div>
       <!-- ひかりの玉：画面中央（魔王の窓とメッセージ窓のあいだ）。カメラ映像を丸くくりぬいて常時表示。周りのリングが大魔法ゲージ -->
       <button type="button" class="orb" id="orb" aria-label="だいまほう">
         <video id="orb-video" playsinline muted autoplay></video>
         <span class="orb-fallback" id="orb-fallback">だい<br>まほう</span>
+        <span class="orb-countdown" id="orb-countdown"></span>
       </button>
     </section>
 
@@ -143,19 +150,24 @@
     <section id="screen-result" class="screen">
       <div class="fc-window result-head" id="result-head">ぼうけんの きろく</div>
       <div class="fc-window result-party" id="result-party"></div>
+      <!-- スコアと「てにいれた もの」を1つの窓に。発動したパーティーボーナスもここに出す -->
       <div class="fc-window result-score">
         <p class="result-label">スコア</p>
         <p class="result-score-num"><span id="result-score">0</span><span id="result-best-flag" class="best-flag"></span></p>
-        <ul id="result-breakdown" class="result-breakdown"></ul>
-      </div>
-      <div class="fc-window result-items">
-        <p class="result-label">てにいれた もの（<span id="result-total">0</span>）</p>
-        <ul id="result-items"></ul>
+        <div class="result-scroll">
+          <ul id="result-breakdown" class="result-breakdown"></ul>
+          <div id="result-bonus-box" class="result-bonus-box">
+            <p class="result-label">パーティーボーナス</p>
+            <ul id="result-bonus" class="result-bonus"></ul>
+          </div>
+          <p class="result-label result-items-label">てにいれた もの（<span id="result-total">0</span>）</p>
+          <ul id="result-items" class="result-items-list"></ul>
+        </div>
       </div>
       <p class="fc-window result-level" id="result-level"></p>
       <div class="result-buttons">
-        <button type="button" id="btn-retry" class="fc-button">もういちど</button>
         <button type="button" id="btn-to-title" class="fc-button">タイトルへ</button>
+        <button type="button" id="btn-share" class="fc-button">SNSへ公開</button>
       </div>
     </section>
 
@@ -187,7 +199,7 @@
     </button>
 
   </div>
-  <script src="qq-data.js?v=20261210c"></script>
-  <script src="main.js?v=20261210c"></script>
+  <script src="qq-data.js?v=20261210d"></script>
+  <script src="main.js?v=20261210d"></script>
 </body>
 </html>
