@@ -22,6 +22,7 @@ const FIELD_SECONDS = 15;         // 移動フェーズの長さ
 const LS_HERO_LEVEL = 'qq_playerLevel'; // 勇者レベル（ザコを倒すと上下する。次のプレイに持ち越す）
 const LS_LEVEL = 'qq_level';            // プレイヤーレベル（魔王を倒すと +1。全パラメーター補正の元）
 const LS_HERO = 'qq_hero';
+const LS_HERO_EXP = 'qq_heroExp';      // 勇者レベルの経験値の端数（次のプレイに持ち越す）
 const LS_ZUKAN = 'qq_zukan';            // ずかん登録済みのキャラ no の配列
 const LS_BEST = 'qq_bestScore';
 
@@ -58,7 +59,10 @@ const RULE = {
   // 会心
   CRIT_LUCK_DIV: 1000,    // 会心率 ＝ 運合計 ／ この値
   CRIT_MULT: 2,           // 会心のダメージ倍率
-  NUKE_MAX: 1000,         // 全体消滅ゲージの満タン値（1回の攻撃ごとに 会心合計 を加算）
+  NUKE_MAX: 1000,         // 全体消滅ゲージの満タン値
+  NUKE_PER_CRIT: 10,      // 1回の攻撃ごとに 会心合計 × この値 をゲージに加算
+  // 経験値：敵の levelup を経験値として足し、この点数ごとに勇者レベル +1（端数は持ち越し）
+  EXP_PER_LEVEL: 10,
   // 速さ → ザコ戦で出てくる総数
   ZAKO_COUNT_BASE: 14,
   ZAKO_COUNT_PER_SPEED: 1,
@@ -106,6 +110,7 @@ const isPrefecture = (no) => byNo.get(no)?.meisan != null; // 名産があるキ
    --------------------------------------------------------- */
 const state = {
   heroLevel: 1,        // 勇者レベル（qq_playerLevel）
+  heroExp: 0,          // 勇者レベルの経験値の端数（qq_heroExp）
   playerLevel: 1,      // プレイヤーレベル（qq_level）
   heroNo: 1,
   party: [],           // [勇者, 仲間1, 仲間2, 仲間3] の no
@@ -167,14 +172,25 @@ function partyStats(members = state.members, bonuses = state.bonuses, runLevelUp
 }
 const stats = () => partyStats();
 
-/* 勇者レベルを増減する（マイナスもそのまま反映）。実際に動いた量を返す */
-function changeHeroLevel(delta) {
+/* 経験値を足し引きして勇者レベルを動かす。実際に動いたレベル数を返す。
+   EXP_PER_LEVEL 点たまるごとに +1、端数は持ち越し。
+   マイナス（びっくり岩）は経験値から引き、経験値がマイナス域に入ったときだけレベルが下がる（下限 Lv1）。 */
+function gainHeroExp(points) {
+  const per = RULE.EXP_PER_LEVEL;
   const before = state.heroLevel;
-  state.heroLevel = clamp(before + delta, RULE.LEVEL_MIN, RULE.LEVEL_MAX);
-  const moved = state.heroLevel - before;
+  let lv = before;
+  let exp = state.heroExp + points;
+  while (exp >= per && lv < RULE.LEVEL_MAX) { exp -= per; lv += 1; }
+  while (exp < 0 && lv > RULE.LEVEL_MIN) { exp += per; lv -= 1; }
+  if (lv <= RULE.LEVEL_MIN) exp = Math.max(0, exp);
+  if (lv >= RULE.LEVEL_MAX) exp = Math.min(per - 1, exp);
+  state.heroLevel = lv;
+  state.heroExp = exp;
+  const moved = lv - before;
   state.levelGain += moved;
   state.runLevelUps = Math.max(0, state.runLevelUps + moved);
   localStorage.setItem(LS_HERO_LEVEL, String(state.heroLevel));
+  localStorage.setItem(LS_HERO_EXP, String(state.heroExp));
   return moved;
 }
 
@@ -268,6 +284,7 @@ function readZukan() {
 function loadSaved() {
   state.heroLevel = clamp(readInt(LS_HERO_LEVEL, 1), RULE.LEVEL_MIN, RULE.LEVEL_MAX);
   state.playerLevel = readInt(LS_LEVEL, 1);
+  state.heroExp = clamp(readInt(LS_HERO_EXP, 0), 0, RULE.EXP_PER_LEVEL - 1);
 }
 
 /* ---------------------------------------------------------
@@ -509,17 +526,7 @@ screens.tavern = {
     }));
     this.slots.forEach((slot) => phase.on(slot.el, 'click', () => this.stop(slot)));
 
-    // リセット：押した瞬間 reset2.png に切り替え、離したら戻す（無料・無制限）
-    const resetBtn = $('#btn-reset');
-    const resetImg = $('img', resetBtn);
-    const pressOn = () => { resetImg.src = IMG.reset2; };
-    const pressOff = () => { resetImg.src = IMG.reset; };
-    phase.on(resetBtn, 'pointerdown', pressOn);
-    phase.on(resetBtn, 'pointerup', () => phase.later(120, pressOff));
-    phase.on(resetBtn, 'pointerleave', pressOff);
-    phase.on(resetBtn, 'pointercancel', pressOff);
-    phase.on(resetBtn, 'click', () => this.respin());
-    pressOff();
+    // リセットボタンは全画面共通（setupResetButton）。酒場では「ルーレットのやり直し」になる
 
     phase.on($('#btn-depart'), 'click', () => this.depart());
 
@@ -1048,8 +1055,8 @@ screens.zako = {
     const ay = clientY - r.top;
     floatText(this.arena, ax, ay, dmg ? String(dmg) : 'きかない！', crit ? 'crit' : '');
     if (crit) floatText(this.arena, ax, ay - r.height * 0.05, 'かいしん！', 'crit-label');
-    // 全体消滅ゲージ：1回の攻撃ごとに 会心合計 を加算
-    this.gauge = Math.min(RULE.NUKE_MAX, this.gauge + Math.max(0, st.critical));
+    // 全体消滅ゲージ：1回の攻撃ごとに 会心合計 × NUKE_PER_CRIT を加算
+    this.gauge = Math.min(RULE.NUKE_MAX, this.gauge + Math.max(0, st.critical) * RULE.NUKE_PER_CRIT);
     this.updateGauge();
     if (enemy.hp <= 0) {
       this.kill(enemy, false);
@@ -1078,14 +1085,16 @@ screens.zako = {
     this.enemies[enemy.slot] = null;
     state.kills += 1;
     if (!byNuke) this.setCombo(enemy.hits === 1 ? this.combo + 1 : 0); // 一撃で倒し続けるとコンボ
-    // 倒した敵の levelup 分だけ勇者レベルが動く（マイナスなら下がる）
-    const moved = changeHeroLevel(num(enemy.data.levelup));
+    // 倒した敵の levelup を経験値として加算（10点で1レベル。マイナスは経験値から引く）
+    const pts = num(enemy.data.levelup);
+    const moved = gainHeroExp(pts);
     const r = this.arena.getBoundingClientRect();
     const ty = (enemy.y / ZAKO_ARENA_H) * r.height - 30;
-    if (moved > 0) floatText(this.arena, enemy.x, ty, `Lv +${moved}`, 'exp');
-    else if (moved < 0) floatText(this.arena, enemy.x, ty, `Lv ${moved}`, 'down');
-    if (enemy.metal) showBanner('#zako-banner', `${enemy.data.name}を<br>たおした！<small>レベル +${moved}</small>`);
+    if (pts) floatText(this.arena, enemy.x, ty, `EXP ${pts > 0 ? '+' : ''}${pts}`, pts > 0 ? 'exp' : 'down');
+    if (enemy.metal) showBanner('#zako-banner', `${enemy.data.name}を<br>たおした！<small>けいけんち +${pts}${moved ? `　レベル +${moved}` : ''}</small>`);
     else if (moved < 0) showBanner('#zako-banner', `わなだ！<small>レベルが ${-moved} さがった…</small>`);
+    else if (pts < 0) showBanner('#zako-banner', `わなだ！<small>けいけんちが ${-pts} へった…</small>`);
+    else if (moved > 0) showBanner('#zako-banner', `レベルアップ！<small>Lv ${state.heroLevel}　こうげき・まほう +${moved}</small>`);
     if (moved) {
       refreshHud('zako');
       bumpHud('zako', 'ap');
@@ -1123,6 +1132,7 @@ screens.zako = {
   updateStats() {
     $('#zako-kills').textContent = state.kills;
     $('#zako-lvup').textContent = `${state.levelGain >= 0 ? '+' : ''}${state.levelGain}`;
+    $('#zako-exp').textContent = `${state.heroExp}/${RULE.EXP_PER_LEVEL}`;
     $('#zako-combo-now').textContent = this.combo || 0;
     $('#zako-combo-max').textContent = state.maxCombo;
   },
@@ -1219,14 +1229,15 @@ const BOSS_INTRO_MS = 1600;
 const BOSS_CAMERA_WAIT_MS = 8000;
 const BOSS_HIT_MS = 90;
 const BOSS_BAND_STEP = 10;      // band に Lv が書かれていない姿は、ひとつ前の姿の開始Lv＋この値から
-const BOSS_HIT_IMGS = { 2: 'boss2_hit.png' }; // 系統番号 → 被弾画像
+const bossHitUrl = (family) => enemyUrl(`boss${family}_hit.png`); // 被弾画像（無い系統は白く光らせる）
 // 画像がまだ無い系統は、ほかの系統の同じ段階の絵で代用する（素材が来たら自動で本物に切り替わる）
 const BOSS_IMG_FALLBACK = { 3: 2, 4: 1 };
 const BOSS_DEFEAT_MS = 3400;    // 時間切れ（全滅）演出の長さ
 const SUPER_TAPS_TO_FULL = 25;
 const SUPER_SHOW_MS = 1600;
-// ひかりの玉（1080基準。画面中央、魔王の窓とメッセージ窓のあいだ）
-const ORB = { size: 230, centerY: 1176, ring: 16 };
+// ひかりの玉（1080基準）。魔王戦は3段：上段＝魔王（〜1075）／中段＝ひかりの玉／下段＝メッセージ（1480〜）。
+// 玉は中段の中央。直径は画面幅の約1/3
+const ORB = { size: 360, centerY: 1277, ring: 20 };
 
 // 魔王の系統と姿を QQ_DATA.enemies（move が bossN_M のもの）から組み立てる
 function buildBossFamilies() {
@@ -1264,7 +1275,7 @@ screens.boss = {
     this.hp = this.maxHp;
     this.imgUrl = enemyUrl(`${form.data.move}.png`);
     this.imgFilter = '';
-    this.hitUrl = BOSS_HIT_IMGS[fam.family] ? enemyUrl(BOSS_HIT_IMGS[fam.family]) : null;
+    this.hitUrl = bossHitUrl(fam.family);
     this.timeLeft = BOSS_SECONDS;
     this.running = false;
     this.superBusy = false;
@@ -1412,7 +1423,7 @@ screens.boss = {
     if (this.hp <= 0) this.finish(true);
   },
 
-  // 大魔法：基礎 ＝ 魔法合計 − 魔王の魔法守備（最低0）、色で倍率（弱点10／普通5／耐性2）
+  // 大魔法：ダメージ ＝（魔法合計 × 属性倍率）− 魔王の魔法守備（最低0）。倍率は 弱点10／普通5／耐性2
   magicDamage(colorKey) {
     const def = readDef(this.data.defMagic);
     let mult = RULE.MAGIC_MULT_NORMAL;
@@ -1423,8 +1434,8 @@ screens.boss = {
     this.comboBonus = 0; // コンボ加算は最初の1発だけ
     if (def.immune) return { dmg: 0, mult, tag, combo: 0 };
     if (def.nearlyImmune) return { dmg: RULE.MAGIC_NEARLY_IMMUNE_DAMAGE, mult, tag: 'nearly', combo: 0 };
-    const base = Math.max(0, stats().magic - def.value);
-    return { dmg: base * mult + combo, mult, tag, combo };
+    const dmg = Math.max(0, stats().magic * mult - def.value);
+    return { dmg: dmg + combo, mult, tag, combo };
   },
 
   fireSuper() {
@@ -1721,7 +1732,27 @@ screens.zukan = {
 /* =========================================================
    起動
    ========================================================= */
+/* リセットボタン：全画面の右下に常時表示（最前面）。ファミコンのリセットボタンの位置づけ。
+   酒場では従来どおり「ルーレットのやり直し」（無料・無制限）、それ以外の画面ではタイトルに戻る。
+   押した瞬間 reset2.png に切り替え、離したら戻す。 */
+function setupResetButton() {
+  const btn = $('#btn-reset');
+  const img = $('img', btn);
+  let t = 0;
+  const pressOn = () => { clearTimeout(t); img.src = IMG.reset2; };
+  const pressOff = () => { img.src = IMG.reset; };
+  btn.addEventListener('pointerdown', pressOn);
+  btn.addEventListener('pointerup', () => { t = setTimeout(pressOff, 120); });
+  btn.addEventListener('pointerleave', pressOff);
+  btn.addEventListener('pointercancel', pressOff);
+  btn.addEventListener('click', () => {
+    if (current === 'tavern') screens.tavern.respin();
+    else if (current && current !== 'title') go('title');
+  });
+}
+
 async function boot() {
+  setupResetButton();
   analytics.init();
   const startBtn = $('#btn-title-start');
   const zukanBtn = $('#btn-title-zukan');
@@ -1742,7 +1773,7 @@ async function boot() {
   ]);
   [...ZAKO_LOOKS, METAL_LOOK].forEach((t) => t.imgs.forEach((f) => loadImage(enemyUrl(f))));
   buildBossFamilies().forEach((f) => f.forms.forEach((fm) => loadImage(enemyUrl(`${fm.data.move}.png`))));
-  Object.values(BOSS_HIT_IMGS).forEach((f) => loadImage(enemyUrl(f)));
+  buildBossFamilies().forEach((f) => loadImage(bossHitUrl(f.family)));
   ['assets/img/zako_background.png', 'assets/img/boss_background.png'].forEach(loadImage);
 
   status.textContent = '';

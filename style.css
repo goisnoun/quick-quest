@@ -253,25 +253,28 @@ button {
 
 .tavern-hero {
   position: absolute;
-  left: calc(200 * var(--u));
-  top: calc(838 * var(--u));
+  left: calc(230 * var(--u));
+  top: calc(1090 * var(--u));
 }
 .tavern-hero .sprite { width: calc(176 * var(--u)); height: calc(176 * var(--u)); }
 
+/* リセットボタン：全画面共通。右下に固定して最前面（演出・暗転レイヤーより上） */
 .reset-btn {
+  --u: calc(100cqw / 1080);
   position: absolute;
-  left: calc(850 * var(--u));
-  top: calc(1110 * var(--u));
+  right: calc(24 * var(--u));
+  bottom: calc(24 * var(--u));
   width: calc(150 * var(--u));
   height: calc(150 * var(--u));
   box-shadow: 0 0 0 calc(6 * var(--u)) #000;
+  z-index: 1000;
 }
 .reset-btn img { width: 100%; height: 100%; display: block; }
 /* 自社バナー枠：幅480pxの画面で 320×60px（画面が小さいときは比率のまま縮む） */
 .ad-banner {
   position: absolute;
-  left: calc(106 * var(--u));
-  top: calc(1117 * var(--u));
+  right: calc(198 * var(--u));   /* リセットボタンの左（右端24＋幅150＋すきま24） */
+  bottom: calc(31 * var(--u));
   width: calc(720 * var(--u));
   height: calc(135 * var(--u));
   display: flex; align-items: center; justify-content: center;
@@ -480,6 +483,24 @@ button {
 
 /* ---------- 6. 魔王戦 ---------- */
 #screen-boss { background: #000 url("assets/img/boss_background.png") no-repeat top center / 100% auto; }
+/* 3段レイアウト：上段＝魔王（背景画像の 〜1075）、中段＝ひかりの玉、下段＝メッセージ。
+   背景画像の下半分（もとのメッセージ窓）は隠して、中段と下段を作り直す */
+#screen-boss::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0;
+  top: calc(1075 * var(--u)); bottom: 0;
+  background: linear-gradient(#1a0a0e, #07030a);
+  border-top: calc(8 * var(--u)) solid #000;
+}
+#screen-boss .boss-msg {
+  top: calc(1480 * var(--u));
+  height: calc(240 * var(--u));
+  padding: calc(18 * var(--u)) calc(36 * var(--u));
+  background: #000;
+  border: calc(12 * var(--u)) solid #fff;
+  border-radius: calc(18 * var(--u));
+}
 .boss-name {
   position: absolute;
   left: calc(240 * var(--u)); width: calc(608 * var(--u));
@@ -553,9 +574,9 @@ button {
 .boss-msg { display: flex; align-items: flex-start; gap: calc(30 * var(--u)); }
 .boss-count { display: flex; flex-direction: column; align-items: center; min-width: calc(230 * var(--u)); line-height: 1; }
 .boss-count-cap { font-size: calc(34 * var(--u)); color: #ffd23c; margin-bottom: calc(10 * var(--u)); }
-#boss-count { font-size: calc(110 * var(--u)); font-weight: bold; font-variant-numeric: tabular-nums; }
+#boss-count { font-size: calc(100 * var(--u)); font-weight: bold; font-variant-numeric: tabular-nums; }
 #boss-count.danger { color: #ff4060; }
-#boss-msg { font-size: calc(38 * var(--u)); white-space: pre-line; }
+#boss-msg { font-size: calc(34 * var(--u)); line-height: 1.4; white-space: pre-line; }
 
 /* ひかりの玉：画面中央（サイズと位置は main.js の ORB 定数から CSS 変数で渡す） */
 .orb {
@@ -636,7 +657,7 @@ button {
   background:
     repeating-linear-gradient(0deg, transparent 0 calc(62 * var(--u)), rgba(0,0,0,.25) calc(62 * var(--u)) calc(64 * var(--u))),
     #4a0022;
-  padding: calc(70 * var(--u)) calc(50 * var(--u));
+  padding: calc(60 * var(--u)) calc(50 * var(--u)) calc(200 * var(--u)); /* 下はリセットボタンの分あける */
 }
 #screen-result.active { display: flex; flex-direction: column; gap: calc(28 * var(--u)); align-items: stretch; }
 .result-head { text-align: center; font-size: calc(50 * var(--u)); line-height: 1.3; padding: calc(16 * var(--u)); }
@@ -689,7 +710,7 @@ button {
 .zukan-grid {
   position: absolute;
   left: calc(30 * var(--u)); right: calc(30 * var(--u));
-  top: calc(230 * var(--u)); bottom: calc(40 * var(--u));
+  top: calc(230 * var(--u)); bottom: calc(200 * var(--u)); /* 下はリセットボタンの分あける */
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   display: grid;

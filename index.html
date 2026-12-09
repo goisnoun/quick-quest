@@ -53,13 +53,10 @@
       <div class="tavern-hero">
         <img class="sprite" id="tavern-hero-img" alt="">
       </div>
-      <!-- 自社バナー枠（表示 320×60px）のプレースホルダー。画像とリンク先は仮 -->
+      <!-- 自社バナー枠（表示 320×60px）のプレースホルダー。リセットボタンの左。画像とリンク先は仮 -->
       <a class="ad-banner" id="ad-banner" href="https://note.com/" target="_blank" rel="noopener">
         <span>バナー枠 320×60（仮）</span>
       </a>
-      <button type="button" id="btn-reset" class="reset-btn" aria-label="リセット">
-        <img src="assets/img/reset-button.png" alt="RESET">
-      </button>
       <div class="msg-box tavern-msg">
         <p id="tavern-msg">スロットを タップして なかまを とめよう</p>
         <div id="tavern-bonus" class="tavern-bonus" hidden></div>
@@ -101,7 +98,7 @@
       <div id="zako-banner" class="banner"></div>
       <div class="msg-box zako-msg">
         <div class="time-bar"><div class="time-fill" id="zako-time"></div></div>
-        <p class="zako-stats">たおした <span id="zako-kills">0</span>　レベル <span id="zako-lvup">+0</span></p>
+        <p class="zako-stats">たおした <span id="zako-kills">0</span>　レベル <span id="zako-lvup">+0</span>　EXP <span id="zako-exp">0/10</span></p>
         <p class="zako-next">コンボ <span id="zako-combo-now">0</span>（さいこう <span id="zako-combo-max">0</span>）</p>
         <div class="nuke-row">
           <div class="nuke-gauge"><div id="nuke-fill"></div></div>
@@ -183,6 +180,11 @@
         </div>
       </div>
     </section>
+
+    <!-- リセットボタン：全画面の右下に常時表示（最前面） -->
+    <button type="button" id="btn-reset" class="reset-btn" aria-label="リセット">
+      <img src="assets/img/reset-button.png" alt="RESET">
+    </button>
 
   </div>
   <script src="qq-data.js"></script>
