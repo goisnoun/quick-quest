@@ -1098,28 +1098,17 @@ const ZAKO_LOOKS = [
   { name: 'フラスコンギャル', weight: 7,  imgs: ['enemy_pink.png'], moves: ['wander', 'up'], life: 4.0 },
   { name: 'びっくり岩',       weight: 14, imgs: ['teki_bom.png'], moves: ['down', 'up'], life: 4.0 },
   { name: 'カタブツ',         weight: 3,  imgs: ['enemy_big.png'], size: 300, moves: ['left', 'right'], life: 7.0 },
-  // 色違いの上位種（出現LV帯で出し分け）。rock：びっくり岩の仲間（同時に ZAKO_ROCK_MAX 体まで）
-  { name: 'フラスコンR',   weight: 20, imgs: ['enemy_flaskon_r.png'], moves: ['wander', 'left', 'right'], life: 5.0 },
-  { name: 'フラスコンSR',  weight: 20, imgs: ['enemy_flaskon_sr.png'], moves: ['wander', 'up', 'down'], life: 5.0 },
-  { name: 'フラスコンSSR', weight: 20, imgs: ['enemy_flaskon_ssr.png'], moves: ['wander', 'left', 'right'], life: 5.0 },
-  { name: 'びっくり岩R',   weight: 8,  imgs: ['enemy_rock_r.png'], moves: ['down', 'up'], life: 4.0, rock: true },
-  { name: 'びっくり岩SR',  weight: 8,  imgs: ['enemy_rock_sr.png'], moves: ['down', 'up'], life: 4.0, rock: true },
-  { name: 'びっくり岩SSR', weight: 8,  imgs: ['enemy_rock_ssr.png'], moves: ['down', 'up'], life: 4.0, rock: true },
+  // 色違いの上位種（出現LV帯で出し分け。数値は qq-data.js）。rock：びっくり岩の仲間（同時に ZAKO_ROCK_MAX 体まで）
+  { name: 'フラスコンLv20',   weight: 20, imgs: ['enemy_flaskon_r.png'], moves: ['wander', 'left', 'right'], life: 5.0 },
+  { name: 'フラスコンLv40',  weight: 20, imgs: ['enemy_flaskon_sr.png'], moves: ['wander', 'up', 'down'], life: 5.0 },
+  { name: 'フラスコンLv60', weight: 20, imgs: ['enemy_flaskon_ssr.png'], moves: ['wander', 'left', 'right'], life: 5.0 },
+  { name: 'びっくり岩Lv20',   weight: 8,  imgs: ['enemy_rock_r.png'], moves: ['down', 'up'], life: 4.0, rock: true },
+  { name: 'びっくり岩Lv40',  weight: 8,  imgs: ['enemy_rock_sr.png'], moves: ['down', 'up'], life: 4.0, rock: true },
+  { name: 'びっくり岩Lv60', weight: 8,  imgs: ['enemy_rock_ssr.png'], moves: ['down', 'up'], life: 4.0, rock: true },
 ];
 ZAKO_LOOKS.find((l) => l.name === 'びっくり岩').rock = true;
-// 上位種の数値（仮の案。パラメーター表から qq-data.js に同じ名前の敵が入ったら、そちらが優先される）
-//   フラスコンR／SR／SSR：出現Lv 20／40／60（R＝青緑、SR＝紫、SSR＝赤の色違い）
-//   びっくり岩R／SR／SSR：出現Lv 20／40／60、倒すとレベルが 5／10／20 さがる
-const ZAKO_VARIANT_DATA = {
-  'フラスコンR':   { appearLv: 20, levelup: 2,   hp: 15, defAttack: 30,  defMagic: 30,  defCritical: 1, speed: 2 },
-  'フラスコンSR':  { appearLv: 40, levelup: 3,   hp: 30, defAttack: 60,  defMagic: 60,  defCritical: 1, speed: 3 },
-  'フラスコンSSR': { appearLv: 60, levelup: 5,   hp: 60, defAttack: 120, defMagic: 120, defCritical: 1, speed: 4 },
-  'びっくり岩R':   { appearLv: 20, levelup: -5,  hp: 20, defAttack: 40,  defMagic: 20,  defCritical: 1, speed: null },
-  'びっくり岩SR':  { appearLv: 40, levelup: -10, hp: 40, defAttack: 80,  defMagic: 40,  defCritical: 1, speed: null },
-  'びっくり岩SSR': { appearLv: 60, levelup: -20, hp: 80, defAttack: 160, defMagic: 80,  defCritical: 1, speed: null },
-};
-// ザコの数値：qq-data.js にあればそれを、無ければ上の案を使う
-const zakoData = (name) => enemyByName.get(name) || (ZAKO_VARIANT_DATA[name] ? { name, ...ZAKO_VARIANT_DATA[name] } : null);
+// ザコの数値は qq-data.js（パラメーター表）から。上位種（フラスコンLv20〜60／びっくり岩Lv20〜60）もデータにある
+const zakoData = (name) => enemyByName.get(name) || null;
 const METAL_ESCAPE_SEC = 2.0;   // メタルはこの秒数で逃げる（滞在時間は短いまま）
 const METAL_LOOK = { name: 'メタルフラスコン', imgs: ['teki_metal.png', 'enemy_metal.png'], metal: true, moves: ['wander'], life: METAL_ESCAPE_SEC };
 const METAL_RATE = 0.03;        // 敵が出るたびにメタルになる確率
