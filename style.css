@@ -36,8 +36,18 @@ body {
   box-shadow: 0 0 0 4px #3a2a1c, 0 0 40px rgba(0, 0, 0, .8);
 }
 
-/* 基準単位：1080座標系の 1 */
-.screen { --u: calc(100cqw / 1080); }
+/* 基準単位：1080座標系の 1。全画面共通のヘッダー・フッターでも使う */
+.screen, .hud, .footer { --u: calc(100cqw / 1080); }
+
+/* ---------- 全画面共通レイアウト：上にヘッダー（黒帯 0〜120）、下にフッター（黒帯 1430〜1920） ----------
+   背景画像はその間（中段 120〜1430）にだけ見える。黒帯は各画面の背景のいちばん上の層で塗る */
+.screen {
+  --header-h: calc(120 * var(--u));
+  --footer-h: calc(490 * var(--u));   /* 1920 − 1430 */
+  --bands:
+    linear-gradient(#000, #000) top / 100% var(--header-h) no-repeat,
+    linear-gradient(#000, #000) bottom / 100% var(--footer-h) no-repeat;
+}
 
 img { image-rendering: pixelated; -webkit-user-drag: none; }
 .sprite { image-rendering: pixelated; display: block; pointer-events: none; }
@@ -104,27 +114,27 @@ button {
 
 /* ---------- 1. タイトル ---------- */
 #screen-title {
-  background: #000; /* 第2弾：ファミコン版RPGのタイトル画面のような黒 */
+  background: var(--bands), #000; /* 第2弾：ファミコン版RPGのタイトル画面のような黒 */
   color: #fff;
   text-align: center;
 }
 .title-logo {
   position: absolute;
   left: calc(20 * var(--u));
-  top: calc(560 * var(--u));
+  top: calc(420 * var(--u));
   width: calc(1040 * var(--u));
 }
 .title-sub {
   position: absolute;
   left: 0; right: 0;
-  top: calc(900 * var(--u));
+  top: calc(760 * var(--u));
   font-size: calc(38 * var(--u));
   color: #b8a890;
 }
 .title-start {
   position: absolute;
   left: 50%;
-  top: calc(1180 * var(--u));
+  top: calc(1000 * var(--u));
   transform: translateX(-50%);
   animation: blink 1.2s steps(1) infinite;
 }
@@ -133,7 +143,7 @@ button {
 .title-zukan {
   position: absolute;
   left: 50%;
-  top: calc(1370 * var(--u));
+  top: calc(1190 * var(--u));
   transform: translateX(-50%);
   font-size: calc(44 * var(--u));
   padding: calc(14 * var(--u)) calc(56 * var(--u));
@@ -141,19 +151,17 @@ button {
 .title-zukan:active { transform: translate(-50%, calc(8 * var(--u))); }
 .title-zukan:disabled { opacity: .4; }
 .title-level {
-  position: absolute;
-  left: 0; right: 0;
-  bottom: calc(80 * var(--u));
-  font-size: calc(34 * var(--u));
+  font-size: calc(40 * var(--u));
   color: #fff;
 }
+.title-msg, .hero-msg, .result-msg { display: flex; align-items: center; justify-content: center; text-align: center; }
 .title-status {
   position: absolute;
   left: 50%;
   translate: -50% 0;
   width: max-content;
   max-width: calc(960 * var(--u));
-  top: calc(1560 * var(--u));
+  top: calc(1330 * var(--u));
   font-size: calc(32 * var(--u));
   color: #fff;
   background: #000;
@@ -167,6 +175,7 @@ button {
 /* ---------- 2. 勇者選択 ---------- */
 #screen-hero {
   background:
+    var(--bands),
     repeating-linear-gradient(0deg, transparent 0 calc(62 * var(--u)), rgba(0,0,0,.25) calc(62 * var(--u)) calc(64 * var(--u))),
     #001c58;
 }
@@ -201,16 +210,16 @@ button {
 .hero-card.last { border-color: #ffd23c; }
 .hero-card.picked { background: #a00028; border-color: #ffd23c; }
 .hero-card:active { transform: translateY(calc(8 * var(--u))); }
-.hero-foot {
-  position: absolute;
-  left: calc(80 * var(--u)); right: calc(80 * var(--u));
-  top: calc(1360 * var(--u));
-  text-align: center;
-  font-size: calc(40 * var(--u));
-}
+.hero-foot { font-size: calc(40 * var(--u)); }
 
-/* ---------- HUD（背景画像に描かれた LV / AP / MP の横に数値を載せる） ---------- */
-.hud { position: absolute; left: 0; top: 0; width: 100%; height: calc(116 * var(--u)); z-index: 3; pointer-events: none; }
+/* ---------- ヘッダー（全画面共通）：黒帯に LV / AP / MP のアイコン（もとの背景の帯の絵を黒地にしたもの）と数字 ---------- */
+.hud {
+  position: absolute; left: 0; top: 0; width: 100%;
+  height: calc(120 * var(--u));
+  background: #000 url("assets/img/hud_header.png?v=20261210j") no-repeat top left / 100% auto;
+  z-index: 30;
+  pointer-events: none;
+}
 .hud-val {
   position: absolute;
   top: calc(50 * var(--u));   /* LV / AP / MP とも同じ高さ（背景の文字の行の中心 ≒ 81 に数字の中心を合わせる） */
@@ -229,7 +238,7 @@ button {
 
 /* ---------- 3. 酒場ルーレット ---------- */
 #screen-tavern {
-  background: #4a0022 url("assets/img/slot_background.png?v=20261210i") no-repeat top center / 100% auto;
+  background: var(--bands), #4a0022 url("assets/img/slot_background.png?v=20261210j") no-repeat top center / 100% auto;
 }
 .tavern-top {
   position: absolute;
@@ -281,7 +290,7 @@ button {
 .tavern-floor {
   position: absolute;
   left: 0; right: 0;
-  top: calc(1280 * var(--u)); bottom: 0;
+  top: calc(1280 * var(--u)); bottom: var(--footer-h);
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' shape-rendering='crispEdges'%3E%3Crect width='64' height='64' fill='%23660033'/%3E%3Crect y='28' width='64' height='4'/%3E%3Crect y='60' width='64' height='4'/%3E%3Crect x='58' width='4' height='28'/%3E%3Crect x='26' y='32' width='4' height='28'/%3E%3C/svg%3E") 0 0 / calc(64 * var(--u)) calc(64 * var(--u));
 }
 
@@ -296,17 +305,26 @@ button {
   z-index: 1000;
 }
 .reset-btn img { width: 100%; height: 100%; display: block; }
-/* バナー枠の左横の正方形スペース（バナーと同じ高さ。用途は未定なので空の枠） */
-.ad-square {
+/* フッター（全画面共通）：左下の正方形スペースにメロン課長の丸アイコン（note へのリンク）、その右にバナー枠 */
+.footer {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  height: calc(490 * var(--u));
+  pointer-events: none;
+  z-index: 900;
+}
+.footer a { pointer-events: auto; }
+.melon-link {
   position: absolute;
   left: calc(15 * var(--u));     /* バナーの左端 162 − すきま 12 − 幅 135 */
   bottom: calc(31 * var(--u));
   width: calc(135 * var(--u));
   height: calc(135 * var(--u));
-  background: repeating-linear-gradient(45deg, #222 0 calc(20 * var(--u)), #2c2c2c calc(20 * var(--u)) calc(40 * var(--u)));
-  border: calc(6 * var(--u)) dashed #aaa;
-  box-shadow: 0 0 0 calc(6 * var(--u)) #000;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 0 0 calc(5 * var(--u)) #fff;
 }
+.melon-link img { width: 100%; height: 100%; display: block; image-rendering: auto; }
+.melon-link:active { transform: translateY(calc(6 * var(--u))); }
 /* 自社バナー枠：幅480pxの画面で 320×60px（画面が小さいときは比率のまま縮む） */
 .ad-banner {
   position: absolute;
@@ -323,43 +341,46 @@ button {
   box-shadow: 0 0 0 calc(6 * var(--u)) #000;
 }
 .tavern-bonus { text-align: center; color: #fff; font-size: calc(38 * var(--u)); line-height: 1.25; }
-.tavern-bonus small { display: block; color: #fff; font-size: calc(28 * var(--u)); }
+.tavern-bonus small { color: #fff; font-size: calc(28 * var(--u)); }
 
+/* フッターのメッセージ窓：全画面で同じ位置と大きさ（1446〜1736。下にバナー列 1754〜） */
 .msg-box {
   position: absolute;
   left: calc(46 * var(--u)); width: calc(988 * var(--u));
-  top: calc(1296 * var(--u)); height: calc(420 * var(--u));
-  padding: calc(30 * var(--u)) calc(40 * var(--u));
+  top: calc(1446 * var(--u)); height: calc(290 * var(--u));
+  padding: calc(18 * var(--u)) calc(36 * var(--u));
+  background: #000;
+  border: calc(12 * var(--u)) solid #fff;
+  border-radius: calc(18 * var(--u));
+  box-shadow: 0 0 0 calc(6 * var(--u)) #000;
+  overflow: hidden;
+  z-index: 26;
 }
 .tavern-msg {
-  position: absolute;
-  left: calc(46 * var(--u)); width: calc(988 * var(--u));
-  top: calc(1424 * var(--u)); height: calc(312 * var(--u));   /* 勇者（〜1408）の下、バナー（1754〜）の上 */
-  padding: calc(16 * var(--u)) calc(30 * var(--u));
+  padding: calc(12 * var(--u)) calc(30 * var(--u));
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(16 * var(--u)); text-align: center;
   overflow: hidden;
 }
-.depart-btn { width: calc(460 * var(--u)); animation: blink 1.2s steps(1) infinite; }
+.depart-btn { width: calc(400 * var(--u)); animation: blink 1.2s steps(1) infinite; }
 .depart-btn img { width: 100%; display: block; }
 .depart-btn:active { transform: translateY(calc(8 * var(--u))); }
 
 /* ---------- 4. 移動・宝箱フェーズ ---------- */
-#screen-field {
-  background: #000 url("assets/img/field1.png?v=20261210i") no-repeat top center / 100% auto;
-}
+/* 背景の絵はキャンバス（中段 120〜1430）に main.js が描く */
+#screen-field { background: #000; }
 #field-canvas {
   position: absolute;
   left: 0;
-  top: calc(118 * var(--u));
+  top: calc(120 * var(--u));
   width: 100%;
-  height: calc(1162 * var(--u));
+  height: calc(1310 * var(--u));
   image-rendering: pixelated;
   touch-action: none;
 }
 .field-popups {
   position: absolute;
-  left: 0; top: calc(118 * var(--u));
-  width: 100%; height: calc(1162 * var(--u));
+  left: 0; top: calc(120 * var(--u));
+  width: 100%; height: calc(1310 * var(--u));
   pointer-events: none;
   overflow: hidden;
 }
@@ -392,8 +413,8 @@ button {
   margin-bottom: calc(20 * var(--u));
 }
 #time-bar-fill { height: 100%; width: 100%; background: #ffd23c; }
-/* 宝箱フェーズのタイムゲージ：AP/MP のバーのすぐ下 */
-.field-time {
+/* 制限時間のゲージ（移動・ザコ戦）：ヘッダーのすぐ下 */
+.top-time {
   position: absolute;
   left: calc(40 * var(--u)); right: calc(40 * var(--u));
   top: calc(128 * var(--u));
@@ -406,7 +427,7 @@ button {
 }
 #field-msg { white-space: pre; }
 /* 白枠メッセージは自動で折り返さない（はみ出す分は main.js の fitText で文字を縮める）。改行は文の中の \n / <br> だけ */
-#tavern-msg, .banner, .msg-window, .popup, .zako-combo, .title-status, .result-head, .result-level, .hero-head, .hero-foot, .tavern-bonus p, .boss-count {
+#tavern-msg, .banner, .msg-window, .popup, .zako-combo, .title-status, .result-head, .result-level, .hero-head, .hero-foot, .tavern-bonus p, .boss-count, .title-level, .zako-event {
   white-space: pre;
 }
 
@@ -452,7 +473,10 @@ button {
   font-size: calc(56 * var(--u));
   font-weight: bold;
   color: #fff;
-  text-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 #000, calc(-2 * var(--u)) calc(-2 * var(--u)) 0 #000;
+  /* 黒い縁取り（背景の上でも読めるように） */
+  -webkit-text-stroke: calc(12 * var(--u)) #000;
+  paint-order: stroke fill;
+  text-shadow: calc(6 * var(--u)) calc(6 * var(--u)) 0 #000;
   pointer-events: none;
   animation: dmg .7s ease-out forwards;
   white-space: nowrap;
@@ -488,23 +512,15 @@ button {
 .scene-dark.instant { transition: none; }
 
 /* ---------- 5. ザコ戦 ---------- */
-#screen-zako { background: #000 url("assets/img/zako_background.png?v=20261210i") no-repeat top center / 100% auto; }
-/* ザコ戦も魔王戦と同じ3段：上段＝敵（118〜1075）、中段＝全体消滅ゲージの玉、下段＝メッセージ */
+#screen-zako { background: var(--bands), #000 url("assets/img/zako_background.png?v=20261210j") no-repeat top center / 100% auto; }
+/* ザコ戦も魔王戦と同じ3段：上段＝敵（120〜1075）、中段＝全体消滅ゲージの玉（〜1430）、下段＝フッターのメッセージ */
 #screen-zako::before {
   content: "";
   position: absolute;
   left: 0; right: 0;
-  top: calc(1075 * var(--u)); bottom: 0;
+  top: calc(1075 * var(--u)); bottom: var(--footer-h);
   background: linear-gradient(#1a0a0e, #07030a);
   border-top: calc(8 * var(--u)) solid #000;
-}
-#screen-zako .zako-msg {
-  top: calc(1480 * var(--u));
-  height: calc(240 * var(--u));
-  padding: calc(18 * var(--u)) calc(36 * var(--u));
-  background: #000;
-  border: calc(12 * var(--u)) solid #fff;
-  border-radius: calc(18 * var(--u));
 }
 #btn-nuke .orb-fallback { background: radial-gradient(circle at 35% 30%, #ffc070, #8a2a00 70%); font-size: calc(36 * var(--u)); }
 #btn-nuke:disabled .orb-fallback { filter: saturate(.35) brightness(.7); }
@@ -516,24 +532,53 @@ button {
   overflow: hidden;
 }
 .zako-trail { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+/* コンボ：白枠なし。大きな黄色の数字に黒い縁取りで目立たせる（右上） */
 .zako-combo {
   position: absolute;
-  right: calc(40 * var(--u));
-  top: calc(150 * var(--u));
+  right: calc(36 * var(--u));
+  top: calc(170 * var(--u));
+  width: calc(300 * var(--u));
+  text-align: right;
   font-size: calc(44 * var(--u));
   font-weight: bold;
-  line-height: 1.2;
+  line-height: 1;
   color: #fff;
-  background: #000;
-  border: calc(8 * var(--u)) solid #fff;
-  border-radius: calc(12 * var(--u));
-  padding: calc(6 * var(--u)) calc(24 * var(--u));
+  -webkit-text-stroke: calc(12 * var(--u)) #000;
+  paint-order: stroke fill;
+  text-shadow: calc(6 * var(--u)) calc(6 * var(--u)) 0 #000;
   pointer-events: none;
   z-index: 7;
   opacity: 0;
+  transform-origin: right center;
 }
 .zako-combo:empty { display: none; }
-.zako-combo b { color: #fff; font-size: 1.4em; }
+.zako-combo b { display: block; color: #ffd23c; font-size: calc(130 * var(--u)); -webkit-text-stroke-width: calc(16 * var(--u)); }
+/* レベルアップ・じばく などのイベントテキスト：コンボ表示の左（白枠の窓） */
+.zako-event {
+  position: absolute;
+  right: calc(356 * var(--u));
+  top: calc(180 * var(--u));
+  width: max-content;
+  max-width: calc(680 * var(--u));
+  text-align: center;
+  font-size: calc(46 * var(--u));
+  font-weight: bold;
+  line-height: 1.25;
+  color: #fff;
+  background: #000;
+  border: calc(10 * var(--u)) solid #fff;
+  border-radius: calc(16 * var(--u));
+  box-shadow: 0 0 0 calc(6 * var(--u)) #000;
+  padding: calc(12 * var(--u)) calc(28 * var(--u));
+  white-space: pre;
+  pointer-events: none;
+  z-index: 9;
+  opacity: 0;
+}
+.zako-event:empty { display: none; }
+.zako-event small { display: block; font-size: .6em; color: #fff; }
+.zako-event.on { animation: zako-event 1.6s ease-out forwards; }
+@keyframes zako-event { 0% { opacity: 0; transform: scale(1.4); } 12% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
 .zako-combo.on { animation: combo .9s ease-out forwards; }
 @keyframes combo { 0% { opacity: 1; transform: scale(1.5); } 20% { transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
 .enemy {
@@ -556,27 +601,18 @@ button {
 }
 @keyframes enemy-flee { 0% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) translateX(calc(600 * var(--u))); } }
 .zako-msg { font-size: calc(38 * var(--u)); line-height: 1.45; }
-.zako-msg .time-bar { margin-bottom: calc(14 * var(--u)); }
 
 /* ---------- 6. 魔王戦 ---------- */
-#screen-boss { background: #000 url("assets/img/boss_background.png?v=20261210i") no-repeat top center / 100% auto; }
+#screen-boss { background: var(--bands), #000 url("assets/img/boss_background.png?v=20261210j") no-repeat top center / 100% auto; }
 /* 3段レイアウト：上段＝魔王（背景画像の 〜1075）、中段＝ひかりの玉、下段＝メッセージ。
    背景画像の下半分（もとのメッセージ窓）は隠して、中段と下段を作り直す */
 #screen-boss::before {
   content: "";
   position: absolute;
   left: 0; right: 0;
-  top: calc(1075 * var(--u)); bottom: 0;
+  top: calc(1075 * var(--u)); bottom: var(--footer-h);
   background: linear-gradient(#1a0a0e, #07030a);
   border-top: calc(8 * var(--u)) solid #000;
-}
-#screen-boss .boss-msg {
-  top: calc(1480 * var(--u));
-  height: calc(240 * var(--u));
-  padding: calc(18 * var(--u)) calc(36 * var(--u));
-  background: #000;
-  border: calc(12 * var(--u)) solid #fff;
-  border-radius: calc(18 * var(--u));
 }
 .boss-name {
   position: absolute;
@@ -665,6 +701,9 @@ button {
 .boss-count-cap { font-size: calc(28 * var(--u)); color: #ffd23c; margin-bottom: calc(4 * var(--u)); }
 #boss-count { font-size: calc(78 * var(--u)); font-weight: bold; font-variant-numeric: tabular-nums; }
 #boss-count.danger { color: #ff4060; }
+/* ひかりの玉を使っているあいだは制限時間が止まっている */
+.boss-count.paused { border-color: #8af; }
+.boss-count.paused #boss-count { color: #8af; }
 #boss-msg { font-size: calc(34 * var(--u)); line-height: 1.4; white-space: pre; flex: 1; min-width: 0; overflow: hidden; }
 
 /* ひかりの玉：画面中央（サイズと位置は main.js の ORB 定数から CSS 変数で渡す） */
@@ -764,9 +803,10 @@ button {
 /* ---------- 7. 結果画面 ---------- */
 #screen-result {
   background:
+    var(--bands),
     repeating-linear-gradient(0deg, transparent 0 calc(62 * var(--u)), rgba(0,0,0,.25) calc(62 * var(--u)) calc(64 * var(--u))),
     #4a0022;
-  padding: calc(60 * var(--u)) calc(50 * var(--u)) calc(200 * var(--u)); /* 下はリセットボタンの分あける */
+  padding: calc(150 * var(--u)) calc(50 * var(--u)) calc(520 * var(--u)); /* ヘッダーとフッターのあいだに収める */
 }
 #screen-result.active { display: flex; flex-direction: column; gap: calc(28 * var(--u)); align-items: stretch; }
 .result-head { text-align: center; font-size: calc(50 * var(--u)); line-height: 1.3; padding: calc(16 * var(--u)); }
@@ -791,7 +831,10 @@ button {
 .result-bonus-box[hidden] { display: none; }
 .result-bonus-box, .result-items-label { margin-top: calc(14 * var(--u)); }
 .result-bonus { list-style: none; font-size: calc(32 * var(--u)); line-height: 1.45; }
-.result-bonus li::before { content: "▶ "; }
+.result-bonus li { display: flex; justify-content: space-between; gap: calc(20 * var(--u)); }
+.result-bonus li::before { content: "▶"; margin-right: calc(10 * var(--u)); }
+.result-bonus li span:first-child { flex: 1; min-width: 0; }
+.result-bonus li span:last-child { font-variant-numeric: tabular-nums; }
 .result-score-num { text-align: center; font-size: calc(110 * var(--u)); line-height: 1.1; font-weight: bold; font-variant-numeric: tabular-nums; }
 .best-flag { display: block; font-size: calc(36 * var(--u)); color: #fff; animation: blink 1s steps(1) infinite; }
 /* 内訳：倒したモンスター（名前 ×数 と得点）など。長いときはここだけスクロール */
@@ -804,7 +847,7 @@ button {
 #result-items li::before { content: "▶ "; }
 #result-items li.none::before { content: ""; }
 #result-total { color: #fff; }
-.result-level { text-align: center; font-size: calc(32 * var(--u)); line-height: 1.4; color: #fff; white-space: pre; padding: calc(12 * var(--u)) calc(24 * var(--u)); }
+.result-level { text-align: center; font-size: calc(36 * var(--u)); line-height: 1.4; color: #fff; white-space: pre; }
 .result-buttons { display: flex; justify-content: center; gap: calc(40 * var(--u)); }
 .result-buttons .fc-button { font-size: calc(44 * var(--u)); padding: calc(16 * var(--u)) calc(36 * var(--u)); }
 
@@ -812,13 +855,14 @@ button {
 /* ---------- 8. ずかん ---------- */
 #screen-zukan {
   background:
+    var(--bands),
     repeating-linear-gradient(0deg, transparent 0 calc(62 * var(--u)), rgba(0,0,0,.25) calc(62 * var(--u)) calc(64 * var(--u))),
     #001c58;
 }
 .zukan-head {
   position: absolute;
   left: calc(40 * var(--u)); right: calc(40 * var(--u));
-  top: calc(40 * var(--u));
+  top: calc(150 * var(--u));
   display: flex; align-items: center; gap: calc(30 * var(--u));
   font-size: calc(52 * var(--u));
   padding: calc(14 * var(--u)) calc(28 * var(--u));
@@ -834,7 +878,7 @@ button {
 .zukan-grid {
   position: absolute;
   left: calc(30 * var(--u)); right: calc(30 * var(--u));
-  top: calc(230 * var(--u)); bottom: calc(200 * var(--u)); /* 下はリセットボタンの分あける */
+  top: calc(340 * var(--u)); bottom: calc(510 * var(--u)); /* ヘッダーとフッターのあいだに収める */
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   display: grid;
@@ -857,13 +901,13 @@ button {
 .zukan-name { font-size: calc(24 * var(--u)); line-height: 1.3; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zukan-cell.unknown .zukan-name { color: #889; }
 .zukan-detail {
-  position: absolute; inset: 0;
+  position: absolute; left: 0; right: 0; top: var(--header-h); bottom: var(--footer-h);
   background: rgba(0, 0, 0, .7);
   display: flex; align-items: center; justify-content: center;
   z-index: 20;
 }
 .zukan-detail[hidden] { display: none; }
-.zukan-card { width: calc(900 * var(--u)); text-align: center; }
+.zukan-card { width: calc(900 * var(--u)); max-height: calc(1270 * var(--u)); overflow-y: auto; text-align: center; }
 .zukan-detail-no { font-size: calc(30 * var(--u)); color: #889; text-align: left; }
 .zukan-card .sprite { width: calc(300 * var(--u)); height: calc(300 * var(--u)); margin: 0 auto; }
 .zukan-card .sprite.unknown { filter: brightness(0) invert(.32); }
