@@ -12,8 +12,10 @@
 /* ---------------------------------------------------------
    定数・素材
    --------------------------------------------------------- */
-const HERO_NOS = [1, 2];          // 勇者（酒場の出現プールからは除外）
-const HERO_KANA = { 1: 'おとこゆうしゃ', 2: 'おんなゆうしゃ' }; // 勇者選択で漢字の下に出すひらがな
+const GENDAI_NO = 105;            // 現代の勇者（データには無いので起動時に足す。スーツ＋ピンクのマント＋傘の剣）
+const HERO_NOS = [1, 2, GENDAI_NO]; // 勇者（酒場の出現プールからは除外）
+const HERO_KANA = { 1: 'おとこゆうしゃ', 2: 'おんなゆうしゃ', [GENDAI_NO]: 'げんだいのゆうしゃ' }; // 勇者選択で漢字の下に出すひらがな
+const HERO_UNLOCK = { 1: 0, 2: 10, [GENDAI_NO]: 99 }; // 勇者を選べるようになる開始Lv（現代の勇者は 魔王4体を全部たおしていることも条件）
 const SLOT_COUNT = 3;             // 仲間の人数
 const SLOT_SWITCH_MS = 80;        // スロットのキャラ切り替え間隔
 const WALK_FRAME_MS = 260;        // 歩行アニメ（_1/_2）の切り替え間隔
@@ -26,7 +28,8 @@ const LS_HERO = 'qq_hero';
 const LS_OLD_KEYS = ['qq_playerLevel', 'qq_heroExp'];
 const LS_ZUKAN = 'qq_zukan';            // ずかん登録済みのキャラ no の配列
 const LS_BEST = 'qq_bestScore';
-const LS_BEST_DAMAGE = 'qq_bestDamage';   // 最大ダメージモードの自己ベスト（魔王への総ダメージ）
+const LS_BEST_DAMAGE = 'qq_bestDamage';   // ダメージ競争モードの自己ベスト（魔王への総ダメージ）
+const LS_MONSTERS = 'qq_monsters';        // モンスター図鑑：たおしたことのある敵・魔王の名前の配列
 
 /* 画像URLにも版番号（?v=）を付ける。差し替えた画像が、ブラウザや GitHub Pages のキャッシュに残った古い絵のままにならないように。
    版番号は index.html で main.js に付けた ?v= をそのまま使う（更新のときは index.html の ?v= を上げるだけ） */
@@ -78,7 +81,9 @@ function fieldBgPool(startLevel) {
   return allFieldBgs().filter(ok);
 }
 
-const spriteUrl = (no, frame) => asset(`assets/chara/chara${String(no).padStart(2, '0')}_${frame}.png`);
+// 現代の勇者は1枚絵（歩行の2コマ目も同じ絵）
+const spriteUrl = (no, frame) => (Number(no) === GENDAI_NO ? asset('assets/chara/gendai_1.png')
+  : asset(`assets/chara/chara${String(no).padStart(2, '0')}_${frame}.png`));
 const enemyUrl = (file) => asset(`assets/enemy/${file}`);
 
 /* =========================================================
@@ -257,10 +262,27 @@ const DATA = (typeof QQ_DATA !== 'undefined') ? QQ_DATA : null;
 const byNo = new Map();
 const enemyByName = new Map();
 if (DATA) {
+  // 現代の勇者（データに無ければ足す。数値は男勇者と同じ：AP・MP は開始Lvから）
+  if (!DATA.characters.some((c) => c.no === GENDAI_NO)) {
+    const base = DATA.characters.find((c) => c.no === 1) || {};
+    DATA.characters.push({
+      ...base, no: GENDAI_NO, name: '現代の勇者', kana: 'げんだいのゆうしゃ', levellock: 99, rare: 0, meisan: null,
+      desc: 'スーツに ピンクの マント、かさの けんを たずさえた いまどきの ゆうしゃ。まおうと ダメージの かずを きそう。',
+    });
+  }
   DATA.characters.forEach((c) => byNo.set(c.no, c));
   DATA.enemies.forEach((e) => enemyByName.set(e.name, e));
 }
 const charaName = (no) => byNo.get(no)?.name || '';
+
+/* debugモード（裏技）：開始Lv99・魔王を全部たおした状態・現代の勇者が選べる状態で遊べる。
+   セーブデータ（クリア回数・図鑑・ハイスコアなど）は書き換えない一時的な状態。ページを読み直すと元に戻る */
+const debug = { on: false, level: 99 };
+// セーブ：debugモードのあいだは書かない
+function save(key, value) {
+  if (debug.on) return;
+  localStorage.setItem(key, value);
+}
 const isPrefecture = (no) => byNo.get(no)?.meisan != null; // 名産があるキャラ＝都道府県
 
 /* ---------------------------------------------------------
@@ -352,8 +374,15 @@ function gainHeroExp(points) {
   state.heroExp = exp;
   const moved = lv - before;
   state.levelGain += moved;
-  state.runLevelUps = Math.max(0, state.runLevelUps + moved);
+  // 攻撃・魔法への反映（runLevelUps）はザコ戦が終わってから applyLevelUps でまとめて行う
   return moved;
+}
+
+/* ザコ戦が終わったら、上がったレベルの分だけ 勇者の攻撃・魔法 をまとめて上げる（2011年版の仕様）。上がった数を返す */
+function applyLevelUps() {
+  const before = state.runLevelUps;
+  state.runLevelUps = Math.max(0, state.heroLevel - state.startLevel);
+  return state.runLevelUps - before;
 }
 
 /* ---------------------------------------------------------
@@ -446,12 +475,52 @@ function readZukan() {
 // ランの始まりの状態に戻す：勇者は Lv（クリア回数+1）から、経験値は 0 から
 function loadSaved() {
   LS_OLD_KEYS.forEach((k) => localStorage.removeItem(k));
-  state.playerLevel = clamp(readInt(LS_LEVEL, 1), RULE.LEVEL_MIN, RULE.LEVEL_MAX);
+  state.playerLevel = debug.on ? debug.level : clamp(readInt(LS_LEVEL, 1), RULE.LEVEL_MIN, RULE.LEVEL_MAX);
   state.startLevel = state.playerLevel;
   state.heroLevel = state.playerLevel;
   state.heroExp = 0;
 }
 const clearCount = () => state.playerLevel - 1;
+
+/* モンスター図鑑：たおしたことのある敵・魔王の名前。
+   この記録ができる前に遊んでいた人のために、クリア回数から たおした魔王を割り出して入れておく
+   （開始Lv L のランで出る魔王は決まっているので、Lv1〜クリア回数 の魔王は たおし済み） */
+function readMonsters() {
+  let arr = null;
+  try { arr = JSON.parse(localStorage.getItem(LS_MONSTERS) || 'null'); } catch (e) { arr = null; }
+  if (!Array.isArray(arr)) {
+    arr = [];
+    const lv = clamp(readInt(LS_LEVEL, 1), RULE.LEVEL_MIN, RULE.LEVEL_MAX);
+    for (let l = 1; l < lv; l++) {
+      const b = bossForLevel(l);
+      if (b && b.form && !arr.includes(b.form.data.name)) arr.push(b.form.data.name);
+    }
+    if (DATA) localStorage.setItem(LS_MONSTERS, JSON.stringify(arr));
+  }
+  return new Set(arr);
+}
+function addMonster(name) {
+  if (debug.on || !name) return;
+  const set = readMonsters();
+  if (set.has(name)) return;
+  set.add(name);
+  localStorage.setItem(LS_MONSTERS, JSON.stringify(Array.from(set)));
+}
+// 魔王4系統のうち たおしたことのある系統の数（どの姿でも1回たおせば その系統は討伐済み）
+function bossProgress() {
+  const fams = buildBossFamilies();
+  if (debug.on) return { done: fams.length, total: fams.length, fams: fams.map((f) => ({ f, done: true })) };
+  const got = readMonsters();
+  const list = fams.map((f) => ({ f, done: f.forms.some((fm) => got.has(fm.data.name)) }));
+  return { done: list.filter((x) => x.done).length, total: fams.length, fams: list };
+}
+// 勇者を選べるか（開始Lv。現代の勇者は 魔王を全部たおしていることも条件）
+function heroUnlocked(no) {
+  if (state.playerLevel < (HERO_UNLOCK[no] || 0)) return false;
+  if (no === GENDAI_NO) { const p = bossProgress(); return p.done >= p.total; }
+  return true;
+}
+const gendaiUnlocked = () => heroUnlocked(GENDAI_NO);
 
 /* ---------------------------------------------------------
    歩行アニメ
@@ -637,6 +706,7 @@ function setMsg(sel, text) {
 }
 /* 倒したモンスターを 名前・数・得点 で集計（結果画面の内訳に使う） */
 function recordDefeat(name, score) {
+  addMonster(name); // モンスター図鑑に登録
   let row = state.defeated.find((r) => r.name === name);
   if (!row) { row = { name, count: 0, score: 0 }; state.defeated.push(row); }
   row.count += 1;
@@ -651,9 +721,47 @@ const rollCrit = () => Math.random() < Math.max(0, stats().critical) / RULE.CRIT
 screens.title = {
   enter() {
     loadSaved();
+    $('#screen-title').classList.toggle('gendai', gendaiUnlocked());
     heroHud('title');
   },
 };
+
+/* 7. 裏技：タイトル画面で スワイプ 上・上・下・下・左・右・左・右 ＋ タップ2回（コナミコマンドのスマホ版）→ debugモード */
+const KONAMI = ['U', 'U', 'D', 'D', 'L', 'R', 'L', 'R', 'T', 'T'];
+function setupKonami() {
+  const el = $('#screen-title');
+  const seq = [];
+  let start = null;
+  el.addEventListener('pointerdown', (e) => {
+    if (current !== 'title' || !e.isPrimary) return;
+    start = { x: e.clientX, y: e.clientY, onButton: !!e.target.closest('button') };
+  });
+  el.addEventListener('pointerup', (e) => {
+    if (!start || current !== 'title') return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    const min = el.getBoundingClientRect().width * 0.08; // 画面幅の8%以上動いたらスワイプ
+    let k = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) >= min) k = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U');
+    else if (!start.onButton) k = 'T';
+    start = null;
+    if (!k) return;
+    seq.push(k);
+    if (seq.length > KONAMI.length) seq.shift();
+    if (seq.join() === KONAMI.join()) { seq.length = 0; startDebug(true); }
+  });
+}
+function startDebug(announce) {
+  debug.on = true;
+  loadSaved();
+  if (current === 'title') screens.title.enter();
+  if (announce) {
+    SE.levelup();
+    const st = $('#title-status');
+    st.textContent = 'うらわざ はつどう！ デバッグモード（Lv99）';
+    fitText(st, st);
+  }
+}
 
 /* タイトルロゴの白い地を透明にする */
 function makeLogoTransparent() {
@@ -698,24 +806,36 @@ function makeLogoTransparent() {
    ========================================================= */
 screens.hero = {
   enter() {
+    loadSaved();
     const last = readHero();
     $$('.hero-card').forEach((card) => {
       const no = Number(card.dataset.no);
+      const open = heroUnlocked(no);
       card.classList.remove('picked');
-      card.classList.toggle('last', no === last);
+      card.classList.toggle('locked', !open); // 未解放：影（シルエット）＋解放の条件
+      card.classList.toggle('last', open && no === last);
       setSprite($('.sprite', card), no);
-      $('.hero-name', card).textContent = charaName(no);
-      $('.hero-kana', card).textContent = HERO_KANA[no] || '';
-      phase.on(card, 'click', () => this.choose(no, card));
+      $('.hero-name', card).textContent = open ? charaName(no) : `LV${HERO_UNLOCK[no]}で解放`;
+      let kana = open ? (HERO_KANA[no] || '') : '？？？';
+      if (!open && no === GENDAI_NO && state.playerLevel >= HERO_UNLOCK[no]) {
+        const p = bossProgress();
+        kana = `まおう ${p.done}/${p.total} たいじ`;
+      }
+      $('.hero-kana', card).textContent = kana;
+      phase.on(card, 'click', () => { if (open) this.choose(no, card); });
     });
     fitText($('.hero-head'), $('.hero-head'));
+    // 9. 現代の勇者が選べるときの説明
+    $('.hero-foot').textContent = gendaiUnlocked()
+      ? '現代の勇者を選んだら、\n魔王のダメージ数を競うモードになるよ。'
+      : 'ゆうしゃを えらんだら、\nまおうを たおす なかまを あつめよう';
     heroHud('hero');
   },
   choose(no, card) {
     if ($('.hero-card.picked')) return;
     card.classList.add('picked');
     state.heroNo = no;
-    localStorage.setItem(LS_HERO, String(no));
+    save(LS_HERO, String(no));
     phase.later(300, () => go('tavern'));
   },
 };
@@ -729,7 +849,7 @@ screens.tavern = {
 
   enter() {
     loadSaved();
-    state.heroNo = readHero() || state.heroNo;
+    // 勇者は勇者選択で決めた state.heroNo（debugモードはセーブしないので、ここで読み直さない）
     // 出現プール：解放Lv（levellock）が勇者レベルに届いたキャラ。勇者は除外。重みはレアから
     this.pool = DATA.characters.filter((c) => !HERO_NOS.includes(c.no)
       && (RULE.UNLOCK_INCLUSIVE ? c.levellock <= state.heroLevel : c.levellock < state.heroLevel));
@@ -1045,7 +1165,9 @@ screens.field = {
       const frame = ((walkFrame + i) % 2) + 1;
       const img = cachedImage(spriteUrl(no, frame));
       if (!img || !img.naturalWidth) continue;
+      ctx.imageSmoothingEnabled = no === GENDAI_NO; // 手描きの現代の勇者だけ なめらかに
       ctx.drawImage(img, FIELD.PARTY_X - s / 2, this.partyY[i] + this.exitY - s / 2, s, s);
+      ctx.imageSmoothingEnabled = false;
     }
   },
 
@@ -1117,6 +1239,7 @@ const ZAKO_MAX_ON_SCREEN = 4;   // 画面に同時に出ている敵の数（最
 const ZAKO_REFILL = { BASE: 0.8, SPEED_DIV: 50 };
 // ザコの HP は 開始Lv で増える：HP ×（1 ＋ 開始Lv ÷ HP_LEVEL_DIV）
 const ZAKO_HP_LEVEL_DIV = 20;
+const ZAKO_POWERUP_MS = 1200;    // ザコ戦の最後に「ちからが みなぎる！」を見せる時間
 const ZAKO_ROCK_MAX = 1;         // びっくり岩の仲間（上位種を含む）は画面に同時にこの数まで
 const ZAKO_SIZE = 220;
 // ヒット反応（一撃で倒せなかったとき）：白く光る＋揺れる＋少しノックバック。被弾画像がある敵はそのあいだ切り替える
@@ -1144,8 +1267,14 @@ const ZAKO_LOOKS = [
   { name: 'びっくり岩Lv60', weight: 8,  imgs: ['enemy_rock_ssr.png'], moves: ['down', 'up'], life: 4.0, rock: true },
 ];
 ZAKO_LOOKS.find((l) => l.name === 'びっくり岩').rock = true;
+// 開始Lv99 から：フラスコン4体合体（カタブツ）のメタル版。速く動き、時間がたつと にげだす
+ZAKO_LOOKS.push({ name: 'メタルカタブツ', weight: 3, imgs: ['enemy_big_metal.png'], size: 300, moves: ['left', 'right'], life: 6.0, metal: true });
+// データ（qq-data.js）に無い敵の数値（仮の案。表に同じ名前の敵が入ったら そちらが優先）
+const ZAKO_EXTRA_DATA = {
+  'メタルカタブツ': { appearLv: 99, levelup: 30, hp: 5, defAttack: 200, defMagic: 500, defCritical: 1, speed: null },
+};
 // ザコの数値は qq-data.js（パラメーター表）から。上位種（フラスコンLv20〜60／びっくり岩Lv20〜60）もデータにある
-const zakoData = (name) => enemyByName.get(name) || null;
+const zakoData = (name) => enemyByName.get(name) || (ZAKO_EXTRA_DATA[name] ? { name, ...ZAKO_EXTRA_DATA[name] } : null);
 const METAL_ESCAPE_SEC = 2.0;   // メタルはこの秒数で逃げる（滞在時間は短いまま）
 const METAL_LOOK = { name: 'メタルフラスコン', imgs: ['teki_metal.png', 'enemy_metal.png'], metal: true, moves: ['wander'], life: METAL_ESCAPE_SEC };
 const METAL_RATE = 0.03;        // 敵が出るたびにメタルになる確率
@@ -1269,8 +1398,17 @@ screens.zako = {
         state.playSec += ZAKO_SECONDS;
         this.trail = [];
         this.drawTrail(0);
+        // 上がったレベルの分、攻撃・魔法がここでまとめて上がる
+        const up = applyLevelUps();
+        if (up > 0) {
+          refreshHud('zako');
+          bumpHud('zako', 'ap');
+          bumpHud('zako', 'mp');
+          showBanner('#zako-banner', `ちからが みなぎる！<small>こうげき・まほう +${up}</small>`);
+          SE.levelup();
+        }
         $('#zako-dark').classList.add('on'); // 暗転してから魔王戦へ
-        phase.later(ZAKO_DARK_MS, () => go('boss'));
+        phase.later(ZAKO_DARK_MS + (up > 0 ? ZAKO_POWERUP_MS : 0), () => go('boss'));
         return false;
       }
       return true;
@@ -1476,11 +1614,10 @@ screens.zako = {
     if (enemy.metal) showBanner('#zako-event', `${enemy.data.name}を たおした！<small>レベル +${moved}</small>`);
     else if (moved < 0) showBanner('#zako-event', `じばくした！<small>レベルが ${-moved} さがった…</small>`);
     else if (pts < 0) showBanner('#zako-event', `じばくした！<small>けいけんちが ${-pts} へった…</small>`);
-    else if (moved > 0) showBanner('#zako-event', `レベルアップ！<small>Lv ${state.heroLevel}　こうげき・まほう +${moved}</small>`);
+    else if (moved > 0) showBanner('#zako-event', `レベルアップ！<small>Lv ${state.heroLevel}</small>`);
     if (moved) {
-      refreshHud('zako');
-      bumpHud('zako', 'ap');
-      bumpHud('zako', 'mp');
+      refreshHud('zako'); // LV だけ変わる（攻撃・魔法はザコ戦のあと）
+      bumpHud('zako', 'lv');
     }
     this.updateStats();
   },
@@ -1547,13 +1684,13 @@ const COLOR = {
 // 色 → 属性
 // icon：魔王戦で玉の横に出す属性のアイコン（端末の絵文字）
 const ELEMENTS = {
-  blue:   { color: 'あお',   element: '水・氷', move: 'アイスストーム',   css: '#3aa0ff', icon: '💧' },
-  red:    { color: 'あか',   element: '火',     move: 'ファイアバースト', css: '#ff3a20', icon: '🔥' },
-  yellow: { color: 'きいろ', element: '雷',     move: 'サンダーボルト',   css: '#ffe020', icon: '⚡' },
-  green:  { color: 'みどり', element: '風・草', move: 'ウインドカッター', css: '#40e060', icon: '🍃' },
-  purple: { color: 'むらさき', element: '闇・毒', move: 'ポイズンミスト', css: '#b040ff', icon: '☠️' },
-  white:  { color: 'しろ',   element: '光',     move: 'ホーリーライト',   css: '#ffffff', icon: '✨' },
-  black:  { color: 'くろ',   element: '闇',     move: 'ダークネス',       css: '#6040a0', icon: '🌑' },
+  blue:   { color: 'あお',   element: '水・氷', move: 'アイスストーム',   css: '#3aa0ff', attr: 'water' },
+  red:    { color: 'あか',   element: '火',     move: 'ファイアバースト', css: '#ff3a20', attr: 'fire' },
+  yellow: { color: 'きいろ', element: '雷',     move: 'サンダーボルト',   css: '#ffe020', attr: 'thunder' },
+  green:  { color: 'みどり', element: '風・草', move: 'ウインドカッター', css: '#40e060', attr: 'wind' },
+  purple: { color: 'むらさき', element: '闇・毒', move: 'ポイズンミスト', css: '#b040ff', attr: 'poison' },
+  white:  { color: 'しろ',   element: '光',     move: 'ホーリーライト',   css: '#ffffff', attr: 'light' },
+  black:  { color: 'くろ',   element: '闇',     move: 'ダークネス',       css: '#6040a0', attr: 'dark' },
 };
 const FALLBACK_SUPER = { color: '', element: 'ひっさつ', move: 'だいまほう', css: '#ffd23c' };
 // データの色名（weakness / resistance / band）→ 判定色のキー
@@ -1625,10 +1762,20 @@ const BOSS_REVEAL_DELAY_MS = 150; // 暗転が明けはじめるまで
 const BOSS_APPEAR_MSG_MS = 900;   // 「あらわれた！」の窓を出すまで
 const BOSS_CAMERA_WAIT_MS = 8000;
 const BOSS_HIT_MS = 90;
-// 最大ダメージモード：開始Lvがこの値（カンスト）に届いたら、魔王は倒れず、1回のゲームで魔王に与えた総ダメージを競う
-const DAMAGE_MODE_LEVEL = 99;
-const isDamageMode = () => state.startLevel >= DAMAGE_MODE_LEVEL;
-const BOSS_HINT_MAX_LEVEL = 10;   // 開始Lvがこの値以下のあいだ、魔王戦で玉の左に弱点（◎）、右に耐性（×）を色と属性のアイコンで出す
+// ダメージ競争モード：現代の勇者を選んだとき。魔王のメタル版が出て倒れず、1回のゲームで魔王に与えた総ダメージを競う
+const isDamageMode = () => state.heroNo === GENDAI_NO;
+const METAL_BOSS_COLORS = ['赤', '青', '黄', '緑', '白', '黒', '紫']; // メタル版の弱点・耐性はこの中から毎回ランダム（銀色で色のヒントが読めないため）
+// メタル版の魔王：系統ごとに いちばん強い姿の数値（守備など）を使い、名前・絵・弱点・耐性を差し替える
+function metalBoss() {
+  const fams = buildBossFamilies();
+  const fam = pick(fams);
+  const top = fam.forms[fam.forms.length - 1];
+  const base = String(fam.forms[0].data.name).replace(/Lv\d+$/, '');
+  const weak = pick(METAL_BOSS_COLORS);
+  const resist = pick(METAL_BOSS_COLORS.filter((c) => c !== weak));
+  const data = { ...top.data, name: `メタル${base}`, weakness: weak, resistance: resist, move: `boss${fam.family}_metal` };
+  return { fam, form: { ...top, data, colorName: '' } };
+}   // 開始Lvがこの値以下のあいだ、魔王戦で玉の左に弱点（◎）、右に耐性（×）を色と属性のアイコンで出す
 // 弱点・耐性の表示：データの色名 → アイコン（色の丸に属性の絵）と「色（属性）」の名前
 function setElemHint(sel, jp, show) {
   const box = $(sel);
@@ -1642,7 +1789,10 @@ function setElemHint(sel, jp, show) {
     const el = document.createElement('span');
     el.className = 'elem-icon';
     el.style.setProperty('--c', ELEMENTS[k].css);
-    el.textContent = ELEMENTS[k].icon;
+    const im = document.createElement('img');
+    im.src = asset(`assets/img/attr-${ELEMENTS[k].attr}.png`);
+    im.alt = ELEMENTS[k].element;
+    el.appendChild(im);
     icons.appendChild(el);
   });
   const name = $('.elem-name', box);
@@ -1673,20 +1823,20 @@ const ORB = { size: 360, centerY: 1250, ring: 20 };
 const BOSS_BY_LEVEL = [
   [1, 'ドラゴンキング'],
   [6, 'ゴーストキング'],
-  [11, 'ドラゴンキングR'],
-  [16, 'ゴーストキングR'],
-  [21, 'ドラゴンキングSR'],
-  [26, 'ゴーストキングSR'],
-  [31, 'ドラゴンキングSSR'],
-  [36, 'ゴーストキングSSR'],
+  [11, 'ドラゴンキングLv10'],
+  [16, 'ゴーストキングLv10'],
+  [21, 'ドラゴンキングLv20'],
+  [26, 'ゴーストキングLv20'],
+  [31, 'ドラゴンキングLv30'],
+  [36, 'ゴーストキングLv30'],
   [40, 'ウィッチクィーン'],
   [50, 'オニキング'],
-  [55, 'ウィッチクィーンR'],
-  [60, 'オニキングR'],
-  [65, 'ウィッチクィーンSR'],
-  [70, 'オニキングSR'],
-  [75, 'ウィッチクィーンSSR'],
-  [80, 'オニキングSSR'],
+  [55, 'ウィッチクィーンLv50'],
+  [60, 'オニキングLv60'],
+  [65, 'ウィッチクィーンLv60'],
+  [70, 'オニキングLv70'],
+  [75, 'ウィッチクィーンLv70'],
+  [80, 'オニキングLv80'],
 ];
 // 出てくる魔王：系統（ドラゴン／ゴースト／ウィッチ／オニ）は BOSS_BY_LEVEL の帯で決め、
 // 形態は その系統のうち 出現LV（appearLv）が開始Lv以下の いちばん上の形態（開始Lvで固定。道中のレベルでは変わらない）
@@ -1729,16 +1879,17 @@ function buildBossFamilies() {
 
 screens.boss = {
   enter() {
-    const { fam, form } = bossForLevel(state.startLevel); // 出る魔王はランの開始Lv（クリア回数+1）で決まる。道中のレベルでは変わらない
+    // 出る魔王はランの開始Lv（クリア回数+1）で決まる。道中のレベルでは変わらない。現代の勇者なら メタル版（ランダム）
+    this.endless = isDamageMode(); // ダメージ競争モード：HP は無限（倒れない）
+    const { fam, form } = this.endless ? metalBoss() : bossForLevel(state.startLevel);
     this.form = form;
     this.data = form.data;
-    this.endless = isDamageMode(); // 最大ダメージモード：HP は無限（倒れない）
     this.maxHp = this.endless ? Infinity : num(form.data.hp);
     this.hp = this.maxHp;
     state.damageMode = this.endless;
     this.imgUrl = enemyUrl(`${form.data.move}.png`);
     this.imgFilter = '';
-    this.hitUrl = bossHitUrl(fam.family);
+    this.hitUrl = this.endless ? null : bossHitUrl(fam.family);
     this.timeLeft = BOSS_SECONDS;
     this.running = false;
     this.superBusy = false;
@@ -1774,7 +1925,7 @@ screens.boss = {
     img.src = this.imgUrl;
     // 画像が無い系統は代用の絵にする
     loadImage(this.imgUrl).then((im) => {
-      if (im.naturalWidth || current !== 'boss') return;
+      if (im.naturalWidth || current !== 'boss' || this.endless) return;
       const alt = BOSS_IMG_FALLBACK[fam.family];
       if (alt) {
         this.imgUrl = enemyUrl(`boss${alt}_${form.form}.png`);
@@ -1783,14 +1934,13 @@ screens.boss = {
     });
     if (this.hitUrl) loadImage(this.hitUrl);
     // 魔王の色（band の色）をオーラと名前で大きく見せる
-    const css = DATA_COLORS[form.colorName]?.css || '#ff6a80';
+    const css = this.endless ? '#d8e4f0' : (DATA_COLORS[form.colorName]?.css || '#ff6a80');
     $('#screen-boss').style.setProperty('--boss-color', css);
     $('#boss-name').textContent = form.data.name;
-    $('#boss-color').textContent = form.colorName ? `${form.colorName}の まおう` : '';
-    // 開始Lv10までは、カメラの色の使い方を覚えるためのヒント：玉の左に弱点、右に耐性（11からは出さない）
-    const showHint = state.startLevel <= BOSS_HINT_MAX_LEVEL;
-    setElemHint('#boss-weak', form.data.weakness, showHint);
-    setElemHint('#boss-resist', form.data.resistance, showHint);
+    $('#boss-color').textContent = this.endless ? 'ダメージを きそえ！' : form.colorName ? `${form.colorName}の まおう` : '';
+    // 玉の左に弱点、右に耐性（どの開始Lvでも出す。メタル版は弱点が毎回ちがうので ここで見る）
+    setElemHint('#boss-weak', form.data.weakness, true);
+    setElemHint('#boss-resist', form.data.resistance, true);
     $('#boss-popups').innerHTML = '';
     $('#boss-count').classList.remove('danger');
     setMsg('#boss-msg', `まおう${form.data.name}が あらわれた！`);
@@ -2023,8 +2173,8 @@ screens.boss = {
       const zukan = readZukan();
       const before = zukan.size;
       state.party.forEach((no) => zukan.add(no));
-      state.zukanNew = zukan.size - before;
-      localStorage.setItem(LS_ZUKAN, JSON.stringify(Array.from(zukan).sort((a, b) => a - b)));
+      state.zukanNew = debug.on ? 0 : zukan.size - before; // debugモードは登録しない
+      save(LS_ZUKAN, JSON.stringify(Array.from(zukan).sort((a, b) => a - b)));
       $('#orb').classList.remove('full');
       $('#boss-appear').classList.remove('on');
       showBanner('#boss-banner', `じかんぎれ！<small>そうダメージ ${state.bossDamage.toLocaleString()}</small>`);
@@ -2037,12 +2187,12 @@ screens.boss = {
       // クリア回数 +1（次のランは Lv クリア回数+1 から）／仲間をずかんに登録
       state.playerLevel = Math.min(RULE.LEVEL_MAX, state.playerLevel + 1);
       state.levelUpPlayer = true;
-      localStorage.setItem(LS_LEVEL, String(state.playerLevel));
+      save(LS_LEVEL, String(state.playerLevel));
       const zukan = readZukan();
       const before = zukan.size;
       state.party.forEach((no) => zukan.add(no));
-      state.zukanNew = zukan.size - before;
-      localStorage.setItem(LS_ZUKAN, JSON.stringify(Array.from(zukan).sort((a, b) => a - b)));
+      state.zukanNew = debug.on ? 0 : zukan.size - before; // debugモードは登録しない
+      save(LS_ZUKAN, JSON.stringify(Array.from(zukan).sort((a, b) => a - b)));
 
       img.src = this.imgUrl;
       img.classList.add('defeated');
@@ -2129,7 +2279,7 @@ const SHARE = {
 // 最大ダメージモードでは、スコアのあとに「まおうへの そうダメージ　XXXX（じこベストXXXX）」を入れる
 function shareText(score, best, party, damage = null, bestDamage = null) {
   const dmg = damage !== null ? `まおうへの そうダメージ　${damage.toLocaleString()}（じこベスト${(bestDamage ?? damage).toLocaleString()}）　` : '';
-  return `1分で終わる昭和の王道RPG風ゲーム「クイッククエスト」のスコア　${score.toLocaleString()}　！（ハイスコア${best.toLocaleString()}）　${dmg}クリアしたパーティー（${party.map(charaName).join('・')}）　${SHARE.GAME_URL}`;
+  return `1分で終わる昭和の王道RPG風ゲーム「クイッククエスト」のスコア　${score.toLocaleString()}　！（ハイスコア${best.toLocaleString()}）　${dmg}クリアしたパーティー（${party.map(charaName).join('・')}）　#クイッククエスト　${SHARE.GAME_URL}`;
 }
 
 // ---- GA4 ----（本IDが来たら、ここだけ差し替える）
@@ -2196,7 +2346,7 @@ screens.result = {
     const { parts, total } = calcScore();
     const best = parseInt(localStorage.getItem(LS_BEST), 10) || 0;
     const isBest = total > best;
-    if (isBest) localStorage.setItem(LS_BEST, String(total));
+    if (isBest) save(LS_BEST, String(total));
     $('#result-score').textContent = total.toLocaleString();
     $('#result-best-flag').textContent = isBest ? 'ハイスコア こうしん！' : `ハイスコア ${best.toLocaleString()}`;
     const bd = $('#result-breakdown');
@@ -2243,7 +2393,7 @@ screens.result = {
     this.damage = state.damageMode ? state.bossDamage : null;
     if (state.damageMode) {
       const bestDmg = parseInt(localStorage.getItem(LS_BEST_DAMAGE), 10) || 0;
-      if (state.bossDamage > bestDmg) localStorage.setItem(LS_BEST_DAMAGE, String(state.bossDamage));
+      if (state.bossDamage > bestDmg) save(LS_BEST_DAMAGE, String(state.bossDamage));
       this.bestDamage = Math.max(bestDmg, state.bossDamage);
       lines.push(`そうダメージ ${state.bossDamage.toLocaleString()}\n（${state.bossDamage > bestDmg ? 'じこベスト こうしん！' : `じこベスト ${this.bestDamage.toLocaleString()}`}）`);
     }
@@ -2251,7 +2401,8 @@ screens.result = {
     lines.push(`ゆうしゃLv ${state.startLevel} → ${state.heroLevel}（${g >= 0 ? '+' : ''}${g}）`);
     if (state.levelUpPlayer) lines.push(`クリア ${clearCount()}かい！`);
     if (state.zukanNew) lines.push(`ずかんに ${state.zukanNew}人 とうろく！`);
-    if (!state.damageMode) lines.push(`つぎは ゆうしゃLv${state.playerLevel} から スタート`); // 最大ダメージモードは ずっと Lv99
+    if (!state.damageMode) lines.push(`つぎは ゆうしゃLv${state.playerLevel} から スタート`);
+    if (debug.on) lines.push('デバッグモード：きろくは のこりません'); // 最大ダメージモードは ずっと Lv99
     $('#result-level').textContent = lines.join('\n');
     refreshHud('result');
 
@@ -2280,8 +2431,27 @@ screens.result = {
    8. ずかん
    ========================================================= */
 screens.zukan = {
+  tab: 'chara',
   enter() {
     heroHud('zukan');
+    $$('.zukan-tab').forEach((b) => phase.on(b, 'click', () => this.show(b.dataset.tab)));
+    phase.on($('#btn-zukan-back'), 'click', () => go('title'));
+    phase.on($('#zukan-detail'), 'click', () => { $('#zukan-detail').hidden = true; });
+    this.show(this.tab);
+  },
+
+  show(tab) {
+    this.tab = tab;
+    $$('.zukan-tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    $('#zukan-detail').hidden = true;
+    $('#zukan-grid').classList.toggle('monster', tab === 'monster');
+    $('#zukan-boss').hidden = tab !== 'monster';
+    if (tab === 'monster') this.showMonsters();
+    else this.showCharas();
+    $('#zukan-grid').scrollTop = 0;
+  },
+
+  showCharas() {
     const zukan = readZukan();
     const total = DATA.characters.length;
     $('#zukan-progress').textContent = `${zukan.size} / ${total}`;
@@ -2307,15 +2477,94 @@ screens.zukan = {
       cell.addEventListener('click', () => this.showDetail(c, got));
       grid.appendChild(cell);
     });
-    grid.scrollTop = 0;
-    $('#zukan-detail').hidden = true;
-    phase.on($('#btn-zukan-back'), 'click', () => go('title'));
-    phase.on($('#zukan-detail'), 'click', () => { $('#zukan-detail').hidden = true; });
+  },
+
+  // モンスター図鑑：ザコ（ミミック・メタルカタブツを含む）→ 魔王（4系統×4つの姿）。たおすと登録、まだなら影＋？？？
+  monsterList() {
+    const lookImg = (name) => {
+      const l = [...ZAKO_LOOKS, METAL_LOOK].find((x) => x.name === name);
+      return l ? l.imgs[0] : null;
+    };
+    const zako = DATA.enemies.filter((e) => !/^boss/.test(e.move || ''))
+      .map((e) => ({ name: e.name, data: e, img: lookImg(e.name) || 'teki_normal.png' }));
+    zako.push({ name: 'ミミック', data: { name: 'ミミック', appearLv: 1, levelup: 0, desc: 'たからばこに ばけた モンスター。タップで たおそう。' }, img: 'mimic.png' });
+    Object.keys(ZAKO_EXTRA_DATA).forEach((n) => { if (!enemyByName.has(n)) zako.push({ name: n, data: zakoData(n), img: lookImg(n) }); });
+    const bosses = buildBossFamilies().flatMap((f) => f.forms.map((fm) => ({
+      name: fm.data.name, data: fm.data, img: `${fm.data.move}.png`, boss: true,
+      alt: BOSS_IMG_FALLBACK[f.family] ? `boss${BOSS_IMG_FALLBACK[f.family]}_${fm.form}.png` : null,
+    })));
+    return [...zako, ...bosses];
+  },
+
+  showMonsters() {
+    const got = readMonsters();
+    const list = this.monsterList();
+    const n = list.filter((m) => got.has(m.name)).length;
+    $('#zukan-progress').textContent = `${n} / ${list.length}`;
+    const p = bossProgress();
+    const names = p.fams.map((x) => `${String(x.f.forms[0].data.name).replace(/Lv\d+$/, '')}${x.done ? '◎' : '－'}`).join(' ');
+    $('#zukan-boss').textContent = `まおう たいじ ${p.done} / ${p.total}　${p.done >= p.total ? '（ぜんぶ たおした！）' : ''}\n${names}`;
+    fitText($('#zukan-boss'), $('#zukan-boss'));
+    const grid = $('#zukan-grid');
+    grid.innerHTML = '';
+    let zn = 0;
+    let bn = 0;
+    list.forEach((m) => {
+      const ok = got.has(m.name) || (debug.on && m.boss);
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = `zukan-cell ${ok ? 'got' : 'unknown'}${m.boss ? ' boss' : ''}`;
+      const img = document.createElement('img');
+      img.className = 'sprite';
+      img.alt = '';
+      img.loading = 'lazy';
+      img.src = enemyUrl(m.img);
+      if (m.alt) img.onerror = () => { img.onerror = null; img.src = enemyUrl(m.alt); };
+      const no = document.createElement('span');
+      no.className = 'zukan-no';
+      no.textContent = m.boss ? `B${String(++bn).padStart(2, '0')}` : `M${String(++zn).padStart(2, '0')}`;
+      const name = document.createElement('span');
+      name.className = 'zukan-name';
+      name.textContent = ok ? m.name : '？？？';
+      cell.append(no, img, name);
+      cell.addEventListener('click', () => this.showMonsterDetail(m, ok, no.textContent, img.src));
+      grid.appendChild(cell);
+    });
+  },
+
+  showMonsterDetail(m, ok, label, src) {
+    const box = $('#zukan-detail');
+    const img = $('#zukan-detail-img');
+    delete img.dataset.no;
+    img.src = src;
+    img.classList.toggle('unknown', !ok);
+    $('#zukan-detail-no').textContent = label;
+    $('#zukan-detail-name').textContent = ok ? m.name : '？？？';
+    $('#zukan-detail-kana').textContent = ok ? (m.boss ? 'まおう' : 'モンスター') : '';
+    const params = $('#zukan-detail-params');
+    params.innerHTML = '';
+    if (ok) {
+      const d = m.data;
+      const rows = [['HP', d.hp], ['こうげきしゅび', d.defAttack], ['まほうしゅび', d.defMagic], ['でてくるLv', appearLv(d)]];
+      if (m.boss) rows.push(['じゃくてん', d.weakness || '－'], ['たいせい', d.resistance || '－']);
+      else rows.push(['レベル', `${num(d.levelup) > 0 ? '+' : ''}${num(d.levelup)}`]);
+      rows.filter(([, v]) => v !== undefined && v !== null && v !== '').forEach(([label2, v]) => {
+        const li = document.createElement('li');
+        li.innerHTML = '<span></span><span></span>';
+        li.firstChild.textContent = label2;
+        li.lastChild.textContent = typeof v === 'number' ? v.toLocaleString() : v;
+        params.appendChild(li);
+      });
+    }
+    $('#zukan-detail-desc').textContent = ok ? (m.data.desc || '') : 'たおすと とうろくされる。';
+    $('#zukan-detail-meisan').hidden = true;
+    box.hidden = false;
   },
 
   showDetail(c, got) {
     const box = $('#zukan-detail');
     const img = $('#zukan-detail-img');
+    $('#zukan-detail-name').textContent = '';
     img.classList.toggle('unknown', !got);
     if (got) setSprite(img, c.no);
     else { delete img.dataset.no; img.src = spriteUrl(c.no, 1); }
@@ -2382,7 +2631,7 @@ async function boot() {
 
   await Promise.all([
     discoverFieldBgs(), loadImage(IMG.box), loadImage(IMG.reset2), loadImage(IMG.mimic),
-    loadImage(IMG.logo).then(makeLogoTransparent), preloadCharaSprites(HERO_NOS),
+    loadImage(IMG.logo).then(makeLogoTransparent), preloadCharaSprites(HERO_NOS), loadImage(asset('assets/img/gendai-yusha.png')),
   ]);
   [...ZAKO_LOOKS, METAL_LOOK].forEach((t) => [...t.imgs, ...Object.values(t.hitImgs || {})].forEach((f) => loadImage(enemyUrl(f))));
   buildBossFamilies().forEach((f) => f.forms.forEach((fm) => loadImage(enemyUrl(`${fm.data.move}.png`))));
@@ -2397,6 +2646,10 @@ async function boot() {
     go('hero');
   });
   zukanBtn.addEventListener('click', () => go('zukan'));
+  setupKonami();
+  // テスト用：URL に ?debug=99 を付けても debugモード
+  if (new URLSearchParams(location.search).get('debug') === '99') startDebug(true);
+  else screens.title.enter();
   // 効果音の ON/OFF
   const soundBtn = $('#btn-sound');
   const showSound = () => {

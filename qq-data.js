@@ -1760,7 +1760,7 @@ const QQ_DATA = {
    "resistance": "青"
   },
   {
-   "name": "ドラゴンキングR",
+   "name": "ドラゴンキングLv10",
    "band": "赤 Lv11～20",
    "appearLv": 10,
    "levelup": "-",
@@ -1774,7 +1774,7 @@ const QQ_DATA = {
    "resistance": "赤"
   },
   {
-   "name": "ドラゴンキングSR",
+   "name": "ドラゴンキングLv20",
    "band": "黄 Lv21～30",
    "appearLv": 20,
    "levelup": "-",
@@ -1788,7 +1788,7 @@ const QQ_DATA = {
    "resistance": "黄"
   },
   {
-   "name": "ドラゴンキングSSR",
+   "name": "ドラゴンキングLv30",
    "band": "白 Lv31～",
    "appearLv": 30,
    "levelup": "-",
@@ -1816,7 +1816,7 @@ const QQ_DATA = {
    "resistance": "緑"
   },
   {
-   "name": "ゴーストキングR",
+   "name": "ゴーストキングLv10",
    "band": "赤 Lv11～20",
    "appearLv": 10,
    "levelup": "-",
@@ -1830,7 +1830,7 @@ const QQ_DATA = {
    "resistance": "赤"
   },
   {
-   "name": "ゴーストキングSR",
+   "name": "ゴーストキングLv20",
    "band": "青 Lv21～30",
    "appearLv": 20,
    "levelup": "-",
@@ -1844,7 +1844,7 @@ const QQ_DATA = {
    "resistance": "青"
   },
   {
-   "name": "ゴーストキングSSR",
+   "name": "ゴーストキングLv30",
    "band": "白 Lv31～",
    "appearLv": 30,
    "levelup": "-",
@@ -1872,7 +1872,7 @@ const QQ_DATA = {
    "resistance": "白"
   },
   {
-   "name": "ウィッチクィーンR",
+   "name": "ウィッチクィーンLv50",
    "band": "黒",
    "appearLv": 50,
    "levelup": "-",
@@ -1886,7 +1886,7 @@ const QQ_DATA = {
    "resistance": "黒"
   },
   {
-   "name": "ウィッチクィーンSR",
+   "name": "ウィッチクィーンLv60",
    "band": "青緑",
    "appearLv": 60,
    "levelup": "-",
@@ -1900,7 +1900,7 @@ const QQ_DATA = {
    "resistance": "青緑"
   },
   {
-   "name": "ウィッチクィーンSSR",
+   "name": "ウィッチクィーンLv70",
    "band": "紫",
    "appearLv": 70,
    "levelup": "-",
@@ -1928,7 +1928,7 @@ const QQ_DATA = {
    "resistance": "赤"
   },
   {
-   "name": "オニキングR",
+   "name": "オニキングLv60",
    "band": "青",
    "appearLv": 60,
    "levelup": "-",
@@ -1942,7 +1942,7 @@ const QQ_DATA = {
    "resistance": "青"
   },
   {
-   "name": "オニキングSR",
+   "name": "オニキングLv70",
    "band": "黄",
    "appearLv": 70,
    "levelup": "-",
@@ -1956,7 +1956,7 @@ const QQ_DATA = {
    "resistance": "黄"
   },
   {
-   "name": "オニキングSSR",
+   "name": "オニキングLv80",
    "band": "白",
    "appearLv": 80,
    "levelup": "-",

@@ -132,6 +132,13 @@ button {
   font-size: calc(44 * var(--u));
   color: #b8a890;
 }
+/* 現代の勇者が解放されたあとのタイトル（title-mock-gendai.png のイメージ）：ロゴ → キャッチコピー → 現代の勇者 → ボタン */
+.title-logo2, .title-gendai { display: none; position: absolute; left: 50%; transform: translateX(-50%); image-rendering: auto; pointer-events: none; }
+#screen-title.gendai .title-logo { display: none; }
+#screen-title.gendai .title-logo2 { display: block; top: calc(160 * var(--u)); width: calc(900 * var(--u)); }
+#screen-title.gendai .title-gendai { display: block; top: calc(470 * var(--u)); width: calc(480 * var(--u)); }
+#screen-title.gendai .title-sub { top: calc(400 * var(--u)); color: #fff; font-weight: bold; }
+#screen-title.gendai .title-status { top: calc(1540 * var(--u)); }
 /* スタートとずかんは同じ大きさ */
 .title-start, .title-zukan {
   width: calc(560 * var(--u));
@@ -212,8 +219,8 @@ button {
   justify-content: space-between;
 }
 .hero-card {
-  width: calc(450 * var(--u));
-  height: calc(600 * var(--u));
+  width: calc(310 * var(--u));
+  height: calc(560 * var(--u));
   background: #000;
   border: calc(12 * var(--u)) solid #fff;
   border-radius: calc(18 * var(--u));
@@ -223,9 +230,15 @@ button {
   justify-content: center;
   gap: calc(30 * var(--u));
 }
-.hero-card .sprite { width: calc(288 * var(--u)); height: calc(288 * var(--u)); }
-.hero-name { font-size: calc(48 * var(--u)); line-height: 1.2; }
-.hero-kana { font-size: calc(32 * var(--u)); line-height: 1; color: #b8a890; margin-top: calc(-18 * var(--u)); }
+.hero-card .sprite { width: calc(240 * var(--u)); height: calc(240 * var(--u)); }
+.hero-name { font-size: calc(40 * var(--u)); line-height: 1.2; white-space: nowrap; }
+.hero-kana { font-size: calc(26 * var(--u)); line-height: 1; color: #b8a890; margin-top: calc(-18 * var(--u)); white-space: nowrap; }
+.hero-card.locked { border-color: #556; }
+.hero-card.locked .sprite { filter: brightness(0) invert(.25); }
+.hero-card.locked .hero-name { color: #ffd23c; font-size: calc(36 * var(--u)); }
+.hero-card.locked:active { transform: none; }
+/* 現代の勇者は手描きの絵：ドットにせず なめらかに縮める */
+img.sprite[data-no="105"], img.sprite[src*="gendai_1"] { image-rendering: auto; }
 .hero-card.last { border-color: #ffd23c; }
 .hero-card.picked { background: #a00028; border-color: #ffd23c; }
 .hero-card:active { transform: translateY(calc(8 * var(--u))); }
@@ -236,7 +249,7 @@ button {
 .hud {
   position: absolute; left: 0; top: 0; width: 100%;
   height: calc(120 * var(--u));
-  background: #000 url("assets/img/hud_header.png?v=20261210p") no-repeat top left / 100% auto;
+  background: #000 url("assets/img/hud_header.png?v=20261211a") no-repeat top left / 100% auto;
   z-index: 30;
   pointer-events: none;
 }
@@ -259,7 +272,7 @@ button {
   position: absolute;
   top: calc(14 * var(--u));
   height: calc(92 * var(--u));
-  background: #000 url("assets/img/hud_header.png?v=20261210p") no-repeat;
+  background: #000 url("assets/img/hud_header.png?v=20261211a") no-repeat;
   background-size: calc(1080 * var(--u)) auto;
   transform-origin: right center;
 }
@@ -271,7 +284,7 @@ button {
 
 /* ---------- 3. 酒場ルーレット ---------- */
 #screen-tavern {
-  background: var(--bands), #4a0022 url("assets/img/slot_background.png?v=20261210p") no-repeat top center / 100% auto;
+  background: var(--bands), #4a0022 url("assets/img/slot_background.png?v=20261211a") no-repeat top center / 100% auto;
 }
 .tavern-top {
   position: absolute;
@@ -580,7 +593,7 @@ button {
 .scene-dark.instant { transition: none; }
 
 /* ---------- 5. ザコ戦 ---------- */
-#screen-zako { background: var(--bands), #000 url("assets/img/zako_background.png?v=20261210p") no-repeat top center / 100% auto; }
+#screen-zako { background: var(--bands), #000 url("assets/img/zako_background.png?v=20261211a") no-repeat top center / 100% auto; }
 /* ザコ戦も魔王戦と同じ3段：上段＝敵（120〜1075）、中段＝魔法の全体攻撃ゲージの玉（〜1430）、下段＝フッターのメッセージ */
 #screen-zako::before {
   content: "";
@@ -672,7 +685,7 @@ button {
 .zako-msg { font-size: calc(38 * var(--u)); line-height: 1.45; }
 
 /* ---------- 6. 魔王戦 ---------- */
-#screen-boss { background: var(--bands), #000 url("assets/img/boss_background.png?v=20261210p") no-repeat top center / 100% auto; }
+#screen-boss { background: var(--bands), #000 url("assets/img/boss_background.png?v=20261211a") no-repeat top center / 100% auto; }
 /* 3段レイアウト：上段＝魔王（背景画像の 〜1075）、中段＝ひかりの玉、下段＝メッセージ。
    背景画像の下半分（もとのメッセージ窓）は隠して、中段と下段を作り直す */
 #screen-boss::before {
@@ -702,7 +715,7 @@ button {
   text-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 #000, 0 0 calc(18 * var(--u)) var(--boss-color, #fff);
   pointer-events: none;
 }
-/* 弱点・耐性のヒント（開始Lv10まで）：ひかりの玉（x 360〜720、y 1070〜1430）の左右 */
+/* 弱点・耐性のヒント（全レベルで常に出す）：ひかりの玉（x 360〜720、y 1070〜1430）の左右 */
 .boss-elem {
   position: absolute;
   top: calc(1100 * var(--u));
@@ -735,6 +748,7 @@ button {
   box-shadow: 0 0 0 calc(4 * var(--u)) #000, 0 0 calc(24 * var(--u)) var(--c);
 }
 .elem-icons.two .elem-icon { width: calc(110 * var(--u)); height: calc(110 * var(--u)); font-size: calc(60 * var(--u)); }
+.elem-icon img { width: 62%; height: 62%; image-rendering: pixelated; filter: drop-shadow(0 0 calc(3 * var(--u)) #000); }
 .boss-resist .elem-icon { filter: saturate(.7); }
 .elem-name {
   width: 100%;
@@ -783,8 +797,7 @@ button {
   z-index: 11;
   opacity: 0;
 }
-.boss-wipe.on { animation: wipe 1.2s ease-out forwards; }
-@keyframes wipe { 0% { opacity: 0; letter-spacing: .6em; } 100% { opacity: 1; letter-spacing: .05em; } }
+.boss-wipe.on { opacity: 1; letter-spacing: .05em; } /* 全滅の文字はアニメーションさせず、そのまま出す */
 .boss-window img.hitflash { filter: brightness(2.5) saturate(0); }
 .boss-window img.appear { animation: boss-appear 1.2s ease-out; }
 @keyframes boss-appear { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; transform: scale(1.06); } 100% { transform: scale(1); } }
@@ -986,10 +999,35 @@ button {
   font-size: calc(38 * var(--u));
 }
 .zukan-back:active { transform: translateY(calc(4 * var(--u))); }
+/* なかま／モンスター のタブ */
+.zukan-tabs {
+  position: absolute;
+  left: calc(40 * var(--u)); right: calc(40 * var(--u));
+  top: calc(285 * var(--u));
+  display: flex; gap: calc(20 * var(--u));
+}
+.zukan-tab {
+  flex: 1;
+  font-size: calc(40 * var(--u));
+  padding: calc(8 * var(--u)) 0;
+  color: #889; background: #000;
+  border: calc(6 * var(--u)) solid #556;
+  border-radius: calc(12 * var(--u));
+}
+.zukan-tab.on { color: #fff; border-color: #fff; background: #a00028; }
+.zukan-boss {
+  position: absolute;
+  left: calc(40 * var(--u)); right: calc(40 * var(--u));
+  top: calc(385 * var(--u));
+  font-size: calc(32 * var(--u)); line-height: 1.3;
+  color: #ffd23c; text-align: center;
+  white-space: pre;
+}
+.zukan-boss[hidden] { display: none; }
 .zukan-grid {
   position: absolute;
   left: calc(30 * var(--u)); right: calc(30 * var(--u));
-  top: calc(340 * var(--u)); bottom: calc(510 * var(--u)); /* ヘッダーとフッターのあいだに収める */
+  top: calc(390 * var(--u)); bottom: calc(510 * var(--u)); /* ヘッダーとフッターのあいだに収める */
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   display: grid;
@@ -1006,6 +1044,9 @@ button {
   min-width: 0;
 }
 .zukan-cell.unknown { border-color: #556; }
+.zukan-grid.monster { top: calc(480 * var(--u)); }
+.zukan-cell.boss { border-color: #ffd23c; }
+.zukan-cell.boss.unknown { border-color: #6a5a20; }
 .zukan-cell .sprite { width: calc(150 * var(--u)); height: calc(150 * var(--u)); }
 .zukan-cell.unknown .sprite { filter: brightness(0) invert(.32); }
 .zukan-no { font-size: calc(22 * var(--u)); color: #889; line-height: 1; align-self: flex-start; margin-left: calc(6 * var(--u)); }
