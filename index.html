@@ -7,21 +7,18 @@
   <title>クイッククエスト</title>
   <!-- ?v= は更新のたびに変える（スマホや GitHub Pages に古いファイルが残ってページと食い違うのを防ぐ）。
        CSS・JS・このファイルの画像・style.css の背景画像の ?v= をそろえて上げる。main.js の画像は main.js の ?v= を自動で使う -->
-  <link rel="stylesheet" href="style.css?v=20261210l">
+  <link rel="stylesheet" href="style.css?v=20261210m">
 </head>
 <body>
   <div id="game">
 
     <!-- 1. タイトル -->
     <section id="screen-title" class="screen">
-      <img class="title-logo" src="assets/img/quick-quest-logo.png?v=20261210l" alt="QUICK QUEST">
-      <p class="title-sub">― じっかの いまで あそぼう ―</p>
+      <img class="title-logo" src="assets/img/quick-quest-logo-text.png?v=20261210m" alt="QUICK QUEST">
+      <p class="title-sub">― 1分で楽しむ昭和の王道RPG ―</p>
       <button type="button" id="btn-title-start" class="fc-button title-start">▶ スタート</button>
       <button type="button" id="btn-title-zukan" class="fc-button title-zukan">ずかん</button>
       <p id="title-status" class="title-status"></p>
-      <div class="msg-box title-msg">
-        <p class="title-level">クリア <span id="title-clears">0</span>かい　ゆうしゃLv <span id="title-hero-level">1</span></p>
-      </div>
     </section>
 
     <!-- 2. 勇者選択 -->
@@ -31,14 +28,17 @@
         <button type="button" class="hero-card" data-no="1">
           <img class="sprite" alt="">
           <span class="hero-name"></span>
+          <span class="hero-kana"></span>
         </button>
         <button type="button" class="hero-card" data-no="2">
           <img class="sprite" alt="">
           <span class="hero-name"></span>
+          <span class="hero-kana"></span>
         </button>
       </div>
       <div class="msg-box hero-msg">
-        <p class="hero-foot">えらんだ ゆうしゃが パーティの せんとうに なるよ</p>
+        <p class="hero-foot">ゆうしゃを えらんだら、
+まおうを たおす なかまを あつめよう</p>
       </div>
     </section>
 
@@ -60,10 +60,11 @@
         <img class="sprite" id="tavern-hero-img" alt="">
       </div>
       <div class="msg-box tavern-msg">
-        <p id="tavern-msg">スロットを タップして なかまを とめよう</p>
+        <p id="tavern-msg">なかまを えらんだら、
+ぶきや まほうを ゲットして つよくなろう</p>
         <div id="tavern-bonus" class="tavern-bonus" hidden></div>
         <button type="button" id="btn-depart" class="depart-btn" hidden>
-          <img src="assets/img/startbutton.png?v=20261210l" alt="しゅっぱつする">
+          <img src="assets/img/startbutton.png?v=20261210m" alt="しゅっぱつする">
         </button>
       </div>
     </section>
@@ -106,8 +107,7 @@
     <section id="screen-boss" class="screen">
       <div class="boss-name" id="boss-name"></div>
       <div class="boss-color" id="boss-color"></div>
-      <!-- 弱点（◎）と耐性（×）のヒント：開始Lv10まで -->
-      <div class="boss-hint" id="boss-hint" hidden></div>
+
       <div class="boss-hp"><div class="boss-hp-lost" id="boss-hp-lost"></div><span id="boss-hp-text"></span></div>
       <button type="button" class="boss-window" id="boss-window" aria-label="まおうを こうげき">
         <span class="boss-aura"></span>
@@ -125,6 +125,17 @@
       <div class="boss-count"><span class="boss-count-cap">のこり</span><span id="boss-count">10.0</span></div>
       <div class="msg-box boss-msg">
         <p id="boss-msg"></p>
+      </div>
+      <!-- 弱点・耐性のヒント（開始Lv10まで）：玉の左に弱点、右に耐性。色の丸に属性の絵 -->
+      <div class="boss-elem boss-weak" id="boss-weak" hidden>
+        <p class="elem-cap">◎ じゃくてん</p>
+        <div class="elem-icons"></div>
+        <p class="elem-name"></p>
+      </div>
+      <div class="boss-elem boss-resist" id="boss-resist" hidden>
+        <p class="elem-cap">× たいせい</p>
+        <div class="elem-icons"></div>
+        <p class="elem-name"></p>
       </div>
       <!-- ひかりの玉：画面中央（魔王の窓とメッセージ窓のあいだ）。カメラ映像を丸くくりぬいて常時表示。周りのリングが大魔法ゲージ -->
       <button type="button" class="orb" id="orb" aria-label="だいまほう">
@@ -185,6 +196,9 @@
 
     <!-- 全画面共通のヘッダー（黒帯）：LV・AP・MP。画面が変わっても位置は同じ -->
     <header id="hud" class="hud">
+      <!-- 剣と杖のアイコン（＋AP・MP の文字）：上がったときに大小のパルス。絵はヘッダー画像の同じ場所を切り出して重ねる -->
+      <span class="hud-icon hud-icon-ap" data-hud-icon="ap"></span>
+      <span class="hud-icon hud-icon-mp" data-hud-icon="mp"></span>
       <span class="hud-val hud-lv" data-hud="lv"></span>
       <span class="hud-val hud-ap" data-hud="ap"></span>
       <span class="hud-val hud-mp" data-hud="mp"></span>
@@ -194,7 +208,7 @@
          黒帯そのものは各画面の背景の下の部分（style.css の --band-*）で塗る -->
     <footer id="footer" class="footer">
       <a class="melon-link" id="melon-link" href="https://note.com/melonmask" target="_blank" rel="noopener" aria-label="メロン課長の note">
-        <img src="assets/img/melon-icon-pc.png?v=20261210l" alt="メロン課長">
+        <img src="assets/img/melon-icon-pc.png?v=20261210m" alt="メロン課長">
       </a>
       <!-- 自社バナー枠（表示 320×60px）のプレースホルダー。画像とリンク先は仮 -->
       <a class="ad-banner" id="ad-banner" href="https://note.com/" target="_blank" rel="noopener">
@@ -204,11 +218,11 @@
 
     <!-- リセットボタン：全画面の右下に常時表示（最前面） -->
     <button type="button" id="btn-reset" class="reset-btn" aria-label="リセット">
-      <img src="assets/img/reset-button.png?v=20261210l" alt="RESET">
+      <img src="assets/img/reset-button.png?v=20261210m" alt="RESET">
     </button>
 
   </div>
-  <script src="qq-data.js?v=20261210l"></script>
-  <script src="main.js?v=20261210l"></script>
+  <script src="qq-data.js?v=20261210m"></script>
+  <script src="main.js?v=20261210m"></script>
 </body>
 </html>

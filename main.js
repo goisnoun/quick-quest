@@ -13,6 +13,7 @@
    定数・素材
    --------------------------------------------------------- */
 const HERO_NOS = [1, 2];          // 勇者（酒場の出現プールからは除外）
+const HERO_KANA = { 1: 'おとこゆうしゃ', 2: 'おんなゆうしゃ' }; // 勇者選択で漢字の下に出すひらがな
 const SLOT_COUNT = 3;             // 仲間の人数
 const SLOT_SWITCH_MS = 80;        // スロットのキャラ切り替え間隔
 const WALK_FRAME_MS = 260;        // 歩行アニメ（_1/_2）の切り替え間隔
@@ -37,7 +38,7 @@ const IMG = {
   box: asset('assets/img/map_box.png'),
   reset: asset('assets/img/reset-button.png'),
   reset2: asset('assets/img/reset2.png'),
-  logo: asset('assets/img/quick-quest-logo.png'),
+  logo: asset('assets/img/quick-quest-logo-text.png'), // 文字だけのロゴ（白い地は makeLogoTransparent で透明にする）
   mimic: asset('assets/enemy/mimic.png'),
 };
 
@@ -135,6 +136,8 @@ function readDef(v) {
   return { value: 0 }; // '-' や null は守備なし
 }
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+// 敵の出現LV（データの appearLv。無い敵は Lv1 から）
+const appearLv = (e) => (typeof e?.appearLv === 'number' ? e.appearLv : 1);
 
 /* ---------------------------------------------------------
    データの索引
@@ -421,10 +424,13 @@ function heroHud(screenId) {
   setHud(screenId, { lv: state.heroLevel, ap: s.attack, mp: s.magic });
 }
 function bumpHud(screenId, key = 'ap') {
-  const el = $(`#hud [data-hud="${key}"]`);
-  el.classList.remove('bump');
-  void el.offsetWidth;
-  el.classList.add('bump');
+  // 数字と、剣（AP）・杖（MP）のアイコンをいっしょに大小させる
+  [$(`#hud [data-hud="${key}"]`), $(`#hud [data-hud-icon="${key}"]`)].forEach((el) => {
+    if (!el) return;
+    el.classList.remove('bump');
+    void el.offsetWidth;
+    el.classList.add('bump');
+  });
 }
 
 /* キャラ絵の不透明部分の上端・下端（隊列の間隔計算用） */
@@ -531,9 +537,6 @@ const rollCrit = () => Math.random() < stats().luck / RULE.CRIT_LUCK_DIV;
 screens.title = {
   enter() {
     loadSaved();
-    $('#title-clears').textContent = clearCount();
-    $('#title-hero-level').textContent = state.heroLevel;
-    fitText($('.title-level'));
     heroHud('title');
   },
 };
@@ -588,6 +591,7 @@ screens.hero = {
       card.classList.toggle('last', no === last);
       setSprite($('.sprite', card), no);
       $('.hero-name', card).textContent = charaName(no);
+      $('.hero-kana', card).textContent = HERO_KANA[no] || '';
       phase.on(card, 'click', () => this.choose(no, card));
     });
     $$('.hero-head, .hero-foot').forEach((el) => fitText(el, el));
@@ -649,7 +653,7 @@ screens.tavern = {
     $('#btn-depart').hidden = true;
     $('#tavern-bonus').hidden = true;
     $('#tavern-msg').hidden = false;
-    setMsg('#tavern-msg', 'スロットを タップして なかまを とめよう');
+    setMsg('#tavern-msg', 'なかまを えらんだら、\nぶきや まほうを ゲットして つよくなろう');
     this.updateHud();
   },
 
@@ -956,7 +960,7 @@ screens.field = {
   showPopup(x, y, html) {
     const pop = document.createElement('div');
     pop.className = 'popup';
-    const px = x < FIELD.PARTY_X ? 232 : FIELD.W - 232;
+    const px = x < FIELD.PARTY_X ? 262 : FIELD.W - 262; // ポップアップ（最大幅 500）が画面の端からはみ出さない位置
     pop.style.left = `${(px / FIELD.W) * 100}%`;
     pop.style.top = `${(Math.min(Math.max(y, 80), FIELD.H - 80) / FIELD.H) * 100}%`;
     pop.innerHTML = html;
@@ -1006,7 +1010,9 @@ const ZAKO_MOVE = {
   METAL_MAX: 1300,
 };
 const ZAKO_DIRS = { down: [0, 1], up: [0, -1], right: [1, 0], left: [-1, 0] };
-const SWIPE = { TRAIL_SEC: 0.22, STEP: 18 }; // 軌跡が消えるまでの秒数／なぞり判定の間隔（CSS px）
+// 軌跡が消えるまでの秒数／なぞり判定の間隔（CSS px）／当たり判定の半径（敵の絵の半分 × HIT_SCALE）／
+// 同じなぞりで同じ敵にもう一度当たるまでの秒数（なぞり続けると連続で当たる）
+const SWIPE = { TRAIL_SEC: 0.22, STEP: 14, HIT_SCALE: 1.15, REHIT_SEC: 0.12 };
 
 screens.zako = {
   enter() {
@@ -1044,16 +1050,23 @@ screens.zako = {
       const r = arena.getBoundingClientRect();
       return { x: ((e.clientX - r.left) / r.width) * 1080, y: ((e.clientY - r.top) / r.height) * ZAKO_ARENA_H };
     };
+    // 指の軌跡が敵（絵の中心から 半分 × HIT_SCALE の円）に触れたら当たり。同じ敵には REHIT_SEC ごとに当たる
     const hitAt = (cx, cy) => {
-      const el = document.elementFromPoint(cx, cy);
-      const enemy = this.enemies.find((en) => en && en.el === el && !en.dead);
-      if (!enemy || this.stroke.has(enemy)) return;
-      this.stroke.add(enemy);
-      this.hit(enemy, cx, cy);
+      const p = toArena({ clientX: cx, clientY: cy });
+      const now = performance.now() / 1000;
+      this.enemies.forEach((en) => {
+        if (!en || en.dead) return;
+        const r = (en.size / 2) * SWIPE.HIT_SCALE;
+        if (Math.hypot(en.x - p.x, en.y - p.y) > r) return;
+        const last = this.stroke.get(en);
+        if (last !== undefined && now - last < SWIPE.REHIT_SEC) return;
+        this.stroke.set(en, now);
+        this.hit(en, cx, cy);
+      });
     };
     let lastPt = null;
     phase.on(arena, 'pointerdown', (e) => {
-      this.stroke = new Set();
+      this.stroke = new Map(); // 当たった敵 → 最後に当たった時刻
       lastPt = { x: e.clientX, y: e.clientY };
       this.trail.push({ ...toArena(e), t: 0, start: true });
       hitAt(e.clientX, e.clientY);
@@ -1128,9 +1141,12 @@ screens.zako = {
     }
   },
 
+  // 出てくる敵：データの appearLv（出現LV）が ランの開始Lv（クリア回数+1）以下のものだけ。道中のレベルでは変わらない
   pickLook() {
-    if (Math.random() < METAL_RATE && enemyByName.has(METAL_LOOK.name)) return METAL_LOOK;
-    const looks = ZAKO_LOOKS.filter((l) => enemyByName.has(l.name));
+    const canAppear = (l) => enemyByName.has(l.name) && appearLv(enemyByName.get(l.name)) <= state.startLevel;
+    if (Math.random() < METAL_RATE && canAppear(METAL_LOOK)) return METAL_LOOK;
+    let looks = ZAKO_LOOKS.filter(canAppear);
+    if (!looks.length) looks = ZAKO_LOOKS.filter((l) => enemyByName.has(l.name));
     return pickWeighted(looks, (l) => l.weight);
   },
 
@@ -1357,14 +1373,15 @@ const COLOR = {
   RED_END: 35, YELLOW_END: 75, GREEN_END: 165, BLUE_END: 255, PURPLE_END: 330,
 };
 // 色 → 属性
+// icon：魔王戦で玉の横に出す属性のアイコン（端末の絵文字）
 const ELEMENTS = {
-  blue:   { color: 'あお',   element: '水・氷', move: 'アイスストーム',   css: '#3aa0ff' },
-  red:    { color: 'あか',   element: '火',     move: 'ファイアバースト', css: '#ff3a20' },
-  yellow: { color: 'きいろ', element: '雷',     move: 'サンダーボルト',   css: '#ffe020' },
-  green:  { color: 'みどり', element: '風・草', move: 'ウインドカッター', css: '#40e060' },
-  purple: { color: 'むらさき', element: '闇・毒', move: 'ポイズンミスト', css: '#b040ff' },
-  white:  { color: 'しろ',   element: '光',     move: 'ホーリーライト',   css: '#ffffff' },
-  black:  { color: 'くろ',   element: '闇',     move: 'ダークネス',       css: '#6040a0' },
+  blue:   { color: 'あお',   element: '水・氷', move: 'アイスストーム',   css: '#3aa0ff', icon: '💧' },
+  red:    { color: 'あか',   element: '火',     move: 'ファイアバースト', css: '#ff3a20', icon: '🔥' },
+  yellow: { color: 'きいろ', element: '雷',     move: 'サンダーボルト',   css: '#ffe020', icon: '⚡' },
+  green:  { color: 'みどり', element: '風・草', move: 'ウインドカッター', css: '#40e060', icon: '🍃' },
+  purple: { color: 'むらさき', element: '闇・毒', move: 'ポイズンミスト', css: '#b040ff', icon: '☠️' },
+  white:  { color: 'しろ',   element: '光',     move: 'ホーリーライト',   css: '#ffffff', icon: '✨' },
+  black:  { color: 'くろ',   element: '闇',     move: 'ダークネス',       css: '#6040a0', icon: '🌑' },
 };
 const FALLBACK_SUPER = { color: '', element: 'ひっさつ', move: 'だいまほう', css: '#ffd23c' };
 // データの色名（weakness / resistance / band）→ 判定色のキー
@@ -1436,9 +1453,27 @@ const BOSS_REVEAL_DELAY_MS = 150; // 暗転が明けはじめるまで
 const BOSS_APPEAR_MSG_MS = 900;   // 「あらわれた！」の窓を出すまで
 const BOSS_CAMERA_WAIT_MS = 8000;
 const BOSS_HIT_MS = 90;
-const BOSS_HINT_MAX_LEVEL = 10;   // 開始Lvがこの値以下のあいだ、魔王戦で弱点（◎）と耐性（×）を色名つきで出す
-// データの色名 → ヒントに出す色名（判定に使う色の名前と同じ）
-const colorWords = (jp) => colorKeys(jp).map((k) => ELEMENTS[k].color).join('・');
+const BOSS_HINT_MAX_LEVEL = 10;   // 開始Lvがこの値以下のあいだ、魔王戦で玉の左に弱点（◎）、右に耐性（×）を色と属性のアイコンで出す
+// 弱点・耐性の表示：データの色名 → アイコン（色の丸に属性の絵）と「色（属性）」の名前
+function setElemHint(sel, jp, show) {
+  const box = $(sel);
+  const keys = colorKeys(jp);
+  box.hidden = !show || !keys.length;
+  if (box.hidden) return;
+  const icons = $('.elem-icons', box);
+  icons.innerHTML = '';
+  icons.classList.toggle('two', keys.length > 1);
+  keys.forEach((k) => {
+    const el = document.createElement('span');
+    el.className = 'elem-icon';
+    el.style.setProperty('--c', ELEMENTS[k].css);
+    el.textContent = ELEMENTS[k].icon;
+    icons.appendChild(el);
+  });
+  const name = $('.elem-name', box);
+  name.textContent = keys.map((k) => `${ELEMENTS[k].color}（${ELEMENTS[k].element}）`).join('\n');
+  fitText(name, name);
+}
 const BOSS_BAND_STEP = 10;      // band に Lv が書かれていない姿は、ひとつ前の姿の開始Lv＋この値から
 const bossHitUrl = (family) => enemyUrl(`boss${family}_hit.png`); // 被弾画像（無い系統は白く光らせる）
 // 画像がまだ無い系統は、ほかの系統の同じ段階の絵で代用する（素材が来たら自動で本物に切り替わる）
@@ -1474,12 +1509,19 @@ const BOSS_BY_LEVEL = [
   [75, 'ウィッチクィーンSSR'],
   [80, 'オニキングSSR'],
 ];
+// 出てくる魔王：系統（ドラゴン／ゴースト／ウィッチ／オニ）は BOSS_BY_LEVEL の帯で決め、
+// 形態は その系統のうち 出現LV（appearLv）が開始Lv以下の いちばん上の形態（開始Lvで固定。道中のレベルでは変わらない）
 function bossForLevel(level) {
-  const forms = buildBossFamilies().flatMap((f) => f.forms.map((fm) => ({ fam: f, form: fm })));
+  const families = buildBossFamilies();
+  const forms = families.flatMap((f) => f.forms.map((fm) => ({ fam: f, form: fm })));
   const byName = new Map(forms.map((x) => [x.form.data.name, x]));
   const rows = BOSS_BY_LEVEL.filter(([lv, name]) => lv <= level && byName.has(name));
   const row = rows.length ? rows[rows.length - 1] : BOSS_BY_LEVEL.find(([, name]) => byName.has(name));
-  return row ? byName.get(row[1]) : forms[0];
+  if (!row) return forms[0];
+  const fam = byName.get(row[1]).fam;
+  const reached = fam.forms.filter((fm) => appearLv(fm.data) <= level);
+  const form = reached.length ? reached.reduce((a, b) => (appearLv(b.data) >= appearLv(a.data) ? b : a)) : fam.forms[0];
+  return { fam, form };
 }
 
 // 魔王の系統と姿を QQ_DATA.enemies（move が bossN_M のもの）から組み立てる
@@ -1564,14 +1606,10 @@ screens.boss = {
     $('#screen-boss').style.setProperty('--boss-color', css);
     $('#boss-name').textContent = form.data.name;
     $('#boss-color').textContent = form.colorName ? `${form.colorName}の まおう` : '';
-    // 開始Lv10までは、カメラの色の使い方を覚えるためのヒント（11からは出さない）
-    const hint = $('#boss-hint');
-    const weak = colorWords(form.data.weakness);
-    const resist = colorWords(form.data.resistance);
-    const showHint = state.startLevel <= BOSS_HINT_MAX_LEVEL && (weak || resist);
-    hint.hidden = !showHint;
-    hint.textContent = showHint ? [weak && `◎ ${weak}`, resist && `× ${resist}`].filter(Boolean).join('　') : '';
-    if (showHint) fitText(hint, hint);
+    // 開始Lv10までは、カメラの色の使い方を覚えるためのヒント：玉の左に弱点、右に耐性（11からは出さない）
+    const showHint = state.startLevel <= BOSS_HINT_MAX_LEVEL;
+    setElemHint('#boss-weak', form.data.weakness, showHint);
+    setElemHint('#boss-resist', form.data.resistance, showHint);
     $('#boss-popups').innerHTML = '';
     $('#boss-count').classList.remove('danger');
     setMsg('#boss-msg', `まおう${form.data.name}が あらわれた！`);
@@ -1873,9 +1911,13 @@ const bonusScore = (b) => SCORE.PARTY_BONUS[bonusSize(b)] || 0;
 
 // SNSへ公開（テキストのみ）
 const SHARE = {
-  HASHTAG: '#クイッククエスト',
+  GAME_URL: 'https://goisnoun.github.io/quick-quest/',
   X_URL: 'https://twitter.com/intent/tweet',
 };
+// 投稿文：「1分で終わる昭和の王道RPG風ゲーム「クイッククエスト」のスコア　XXXX　！（ハイスコアXXXXX）　クリアしたパーティー（4名）　URL」
+function shareText(score, best, party) {
+  return `1分で終わる昭和の王道RPG風ゲーム「クイッククエスト」のスコア　${score.toLocaleString()}　！（ハイスコア${best.toLocaleString()}）　クリアしたパーティー（${party.map(charaName).join('・')}）　${SHARE.GAME_URL}`;
+}
 
 // ---- GA4 ----（本IDが来たら、ここだけ差し替える）
 const GA_MEASUREMENT_ID = 'G-XXXXXXX';
@@ -1993,21 +2035,23 @@ screens.result = {
     refreshHud('result');
 
     this.total = total;
+    this.best = Math.max(best, total);
     phase.on($('#btn-to-title'), 'click', () => go('title'));
     phase.on($('#btn-share'), 'click', () => this.share());
   },
 
-  // SNSへ公開：当面はテキストだけ（画像は保留）。Web Share API が使えればそれで、無ければ X の投稿画面を開く
+  // SNSへ公開：テキストだけ（URL は文の最後に入っている）。Web Share API が使えればそれで、
+  // 無ければ文をクリップボードにコピーしてから X の投稿画面を開く
   share() {
-    const head = state.bossCleared ? `まおう${state.bossName}を たおした！` : `まおう${state.bossName}に やられた…`;
-    const text = `クイッククエストで ${head}\nスコア ${this.total.toLocaleString()}（ゆうしゃLv ${state.heroLevel}）\n${SHARE.HASHTAG}`;
-    const url = `${location.origin}${location.pathname}`;
+    const text = shareText(this.total, this.best, state.party);
+    this.lastShareText = text;
     analytics.event('share', { cleared: state.bossCleared, score: this.total });
     if (navigator.share) {
-      navigator.share({ text, url }).catch(() => {});
+      navigator.share({ text }).catch(() => {});
       return;
     }
-    window.open(`${SHARE.X_URL}?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, '_blank', 'noopener');
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(() => {});
+    window.open(`${SHARE.X_URL}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
   },
 };
 

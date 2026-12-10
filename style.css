@@ -118,23 +118,31 @@ button {
   color: #fff;
   text-align: center;
 }
+/* 文字だけのロゴ（427×121）を画面いっぱいに大きく */
 .title-logo {
   position: absolute;
-  left: calc(20 * var(--u));
-  top: calc(420 * var(--u));
-  width: calc(1040 * var(--u));
+  left: calc(40 * var(--u));
+  top: calc(400 * var(--u));
+  width: calc(1000 * var(--u));
 }
 .title-sub {
   position: absolute;
   left: 0; right: 0;
-  top: calc(760 * var(--u));
-  font-size: calc(38 * var(--u));
+  top: calc(730 * var(--u));
+  font-size: calc(44 * var(--u));
   color: #b8a890;
+}
+/* スタートとずかんは同じ大きさ */
+.title-start, .title-zukan {
+  width: calc(560 * var(--u));
+  font-size: calc(52 * var(--u));
+  padding: calc(20 * var(--u)) 0;
+  text-align: center;
 }
 .title-start {
   position: absolute;
   left: 50%;
-  top: calc(1000 * var(--u));
+  top: calc(960 * var(--u));
   transform: translateX(-50%);
   animation: blink 1.2s steps(1) infinite;
 }
@@ -143,18 +151,12 @@ button {
 .title-zukan {
   position: absolute;
   left: 50%;
-  top: calc(1190 * var(--u));
+  top: calc(1160 * var(--u));
   transform: translateX(-50%);
-  font-size: calc(44 * var(--u));
-  padding: calc(14 * var(--u)) calc(56 * var(--u));
 }
 .title-zukan:active { transform: translate(-50%, calc(8 * var(--u))); }
 .title-zukan:disabled { opacity: .4; }
-.title-level {
-  font-size: calc(40 * var(--u));
-  color: #fff;
-}
-.title-msg, .hero-msg, .result-msg { display: flex; align-items: center; justify-content: center; text-align: center; }
+.hero-msg, .result-msg { display: flex; align-items: center; justify-content: center; text-align: center; }
 .title-status {
   position: absolute;
   left: 50%;
@@ -206,17 +208,19 @@ button {
   gap: calc(30 * var(--u));
 }
 .hero-card .sprite { width: calc(288 * var(--u)); height: calc(288 * var(--u)); }
-.hero-name { font-size: calc(48 * var(--u)); }
+.hero-name { font-size: calc(48 * var(--u)); line-height: 1.2; }
+.hero-kana { font-size: calc(32 * var(--u)); line-height: 1; color: #b8a890; margin-top: calc(-18 * var(--u)); }
 .hero-card.last { border-color: #ffd23c; }
 .hero-card.picked { background: #a00028; border-color: #ffd23c; }
 .hero-card:active { transform: translateY(calc(8 * var(--u))); }
-.hero-foot { font-size: calc(40 * var(--u)); }
+/* 見出し（ゆうしゃを えらんでね）と同じ文字の大きさ。2行 */
+.hero-foot { font-size: calc(52 * var(--u)); line-height: 1.45; }
 
 /* ---------- ヘッダー（全画面共通）：黒帯に LV / AP / MP のアイコン（もとの背景の帯の絵を黒地にしたもの）と数字 ---------- */
 .hud {
   position: absolute; left: 0; top: 0; width: 100%;
   height: calc(120 * var(--u));
-  background: #000 url("assets/img/hud_header.png?v=20261210l") no-repeat top left / 100% auto;
+  background: #000 url("assets/img/hud_header.png?v=20261210m") no-repeat top left / 100% auto;
   z-index: 30;
   pointer-events: none;
 }
@@ -234,11 +238,24 @@ button {
 .hud-ap { left: calc(556 * var(--u)); }
 .hud-mp { left: calc(896 * var(--u)); }
 .hud-ap.bump, .hud-mp.bump { animation: bump .4s; }
+/* 剣（＋AP）と杖（＋MP）：ヘッダー画像の同じ場所を切り出して重ねたもの。パルスは右端（数字の側）を起点に大きくする */
+.hud-icon {
+  position: absolute;
+  top: calc(14 * var(--u));
+  height: calc(92 * var(--u));
+  background: #000 url("assets/img/hud_header.png?v=20261210m") no-repeat;
+  background-size: calc(1080 * var(--u)) auto;
+  transform-origin: right center;
+}
+.hud-icon-ap { left: calc(390 * var(--u)); width: calc(156 * var(--u)); background-position: calc(-390 * var(--u)) calc(-14 * var(--u)); }
+.hud-icon-mp { left: calc(734 * var(--u)); width: calc(152 * var(--u)); background-position: calc(-734 * var(--u)) calc(-14 * var(--u)); }
+.hud-icon.bump { animation: icon-pulse .5s ease-out; }
+@keyframes icon-pulse { 0% { transform: scale(1); } 35% { transform: scale(1.35); } 65% { transform: scale(.92); } 100% { transform: scale(1); } }
 @keyframes bump { 0% { transform: scale(1); color: #ffd23c; } 40% { transform: scale(1.4); color: #ffd23c; } 100% { transform: scale(1); } }
 
 /* ---------- 3. 酒場ルーレット ---------- */
 #screen-tavern {
-  background: var(--bands), #4a0022 url("assets/img/slot_background.png?v=20261210l") no-repeat top center / 100% auto;
+  background: var(--bands), #4a0022 url("assets/img/slot_background.png?v=20261210m") no-repeat top center / 100% auto;
 }
 .tavern-top {
   position: absolute;
@@ -264,25 +281,28 @@ button {
 .slot[data-i="1"] { left: calc(415 * var(--u)); }
 .slot[data-i="2"] { left: calc(773 * var(--u)); }
 /* NEW（図鑑未登録）：スロットの枠のすぐ上 */
+/* 白文字に赤枠 */
 .slot-new {
   position: absolute;
-  top: calc(412 * var(--u));
-  width: calc(252 * var(--u));
+  top: calc(404 * var(--u));
+  width: calc(180 * var(--u));
   text-align: center;
-  font-size: calc(54 * var(--u));
+  font-size: calc(48 * var(--u));
   font-weight: bold;
-  line-height: 1;
-  color: #ffd23c;
-  -webkit-text-stroke: calc(12 * var(--u)) #000;
-  paint-order: stroke fill;
-  text-shadow: calc(5 * var(--u)) calc(5 * var(--u)) 0 #000;
+  line-height: 1.2;
+  color: #fff;
+  background: #000;
+  border: calc(8 * var(--u)) solid #e8102a;
+  border-radius: calc(12 * var(--u));
+  box-shadow: 0 0 0 calc(4 * var(--u)) #000;
+  letter-spacing: .08em;
   pointer-events: none;
   animation: blink .8s steps(1) infinite;
 }
 .slot-new[hidden] { display: none; }
-.slot-new[data-i="0"] { left: calc(55 * var(--u)); }
-.slot-new[data-i="1"] { left: calc(415 * var(--u)); }
-.slot-new[data-i="2"] { left: calc(773 * var(--u)); }
+.slot-new[data-i="0"] { left: calc(91 * var(--u)); }   /* スロットの中央（枠の左 + (252 − 180) / 2） */
+.slot-new[data-i="1"] { left: calc(451 * var(--u)); }
+.slot-new[data-i="2"] { left: calc(809 * var(--u)); }
 .slot .sprite { width: calc(220 * var(--u)); height: calc(220 * var(--u)); margin-bottom: calc(10 * var(--u)); }
 .slot.spinning .sprite { filter: blur(calc(1.5 * var(--u))); }
 .slot-name {
@@ -301,11 +321,11 @@ button {
 
 .tavern-hero {
   position: absolute;
-  left: calc(427 * var(--u));  /* 受付の女の子の正面（女の子の中心 x≒567 に合わせる）。テーブルのすぐ手前に立つ */
-  top: calc(1128 * var(--u));
+  left: calc(457 * var(--u));  /* 受付の女の子の正面（女の子の中心 x≒567 に合わせる）。テーブルのすぐ手前に立つ */
+  top: calc(1110 * var(--u));
 }
-/* 受付の女の子と顔の大きさがだいたい揃う大きさ */
-.tavern-hero .sprite { width: calc(280 * var(--u)); height: calc(280 * var(--u)); }
+/* スロットに出てくる仲間と同じ大きさ（.slot .sprite と同じ 220） */
+.tavern-hero .sprite { width: calc(220 * var(--u)); height: calc(220 * var(--u)); }
 /* 背景画像のメッセージ窓（1280〜1735）を床のレンガで隠す。レンガは背景と同じ柄（64×32、目地4、色 #660033） */
 .tavern-floor {
   position: absolute;
@@ -377,11 +397,11 @@ button {
   z-index: 26;
 }
 .tavern-msg {
-  padding: calc(12 * var(--u)) calc(30 * var(--u));
+  padding: calc(8 * var(--u)) calc(30 * var(--u));
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(16 * var(--u)); text-align: center;
   overflow: hidden;
 }
-.depart-btn { width: calc(400 * var(--u)); animation: blink 1.2s steps(1) infinite; }
+.depart-btn { width: calc(560 * var(--u)); animation: blink 1.2s steps(1) infinite; }
 .depart-btn img { width: 100%; display: block; }
 .depart-btn:active { transform: translateY(calc(8 * var(--u))); }
 
@@ -412,13 +432,13 @@ button {
   border-radius: calc(12 * var(--u));
   padding: calc(8 * var(--u)) calc(16 * var(--u));
   font-size: calc(32 * var(--u));
-  max-width: calc(440 * var(--u));
+  max-width: calc(500 * var(--u));
   line-height: 1.3;
   text-align: center;
   white-space: nowrap;
   animation: popup 1.4s ease-out forwards;
 }
-.popup b { color: #fff; font-size: calc(42 * var(--u)); }
+.popup b { color: #fff; font-size: 1.3em; }
 @keyframes popup {
   0% { transform: translate(-50%, -30%) scale(.6); opacity: 0; }
   15% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
@@ -447,7 +467,7 @@ button {
 }
 #field-msg { white-space: pre; }
 /* 白枠メッセージは自動で折り返さない（はみ出す分は main.js の fitText で文字を縮める）。改行は文の中の \n / <br> だけ */
-#tavern-msg, .banner, .msg-window, .popup, .zako-combo, .title-status, .result-head, .result-level, .hero-head, .hero-foot, .tavern-bonus p, .boss-count, .title-level, .zako-event {
+#tavern-msg, .banner, .msg-window, .popup, .zako-combo, .title-status, .result-head, .result-level, .hero-head, .hero-foot, .tavern-bonus p, .boss-count, .zako-event {
   white-space: pre;
 }
 
@@ -532,7 +552,7 @@ button {
 .scene-dark.instant { transition: none; }
 
 /* ---------- 5. ザコ戦 ---------- */
-#screen-zako { background: var(--bands), #000 url("assets/img/zako_background.png?v=20261210l") no-repeat top center / 100% auto; }
+#screen-zako { background: var(--bands), #000 url("assets/img/zako_background.png?v=20261210m") no-repeat top center / 100% auto; }
 /* ザコ戦も魔王戦と同じ3段：上段＝敵（120〜1075）、中段＝全体消滅ゲージの玉（〜1430）、下段＝フッターのメッセージ */
 #screen-zako::before {
   content: "";
@@ -624,7 +644,7 @@ button {
 .zako-msg { font-size: calc(38 * var(--u)); line-height: 1.45; }
 
 /* ---------- 6. 魔王戦 ---------- */
-#screen-boss { background: var(--bands), #000 url("assets/img/boss_background.png?v=20261210l") no-repeat top center / 100% auto; }
+#screen-boss { background: var(--bands), #000 url("assets/img/boss_background.png?v=20261210m") no-repeat top center / 100% auto; }
 /* 3段レイアウト：上段＝魔王（背景画像の 〜1075）、中段＝ひかりの玉、下段＝メッセージ。
    背景画像の下半分（もとのメッセージ窓）は隠して、中段と下段を作り直す */
 #screen-boss::before {
@@ -654,27 +674,48 @@ button {
   text-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 #000, 0 0 calc(18 * var(--u)) var(--boss-color, #fff);
   pointer-events: none;
 }
-/* 弱点・耐性のヒント（開始Lv10まで）：HPバーのすぐ下、魔王の窓の上のふち */
-.boss-hint {
+/* 弱点・耐性のヒント（開始Lv10まで）：ひかりの玉（x 360〜720、y 1070〜1430）の左右 */
+.boss-elem {
   position: absolute;
-  left: 50%; translate: -50% 0;
-  top: calc(414 * var(--u));
-  width: max-content;
-  max-width: calc(600 * var(--u));
-  font-size: calc(38 * var(--u));
-  font-weight: bold;
-  line-height: 1.2;
-  color: #fff;
-  background: #000;
-  border: calc(8 * var(--u)) solid #fff;
-  border-radius: calc(12 * var(--u));
-  box-shadow: 0 0 0 calc(4 * var(--u)) #000;
-  padding: calc(4 * var(--u)) calc(24 * var(--u));
-  white-space: pre;
+  top: calc(1100 * var(--u));
+  width: calc(310 * var(--u));
+  display: flex; flex-direction: column; align-items: center; gap: calc(10 * var(--u));
+  text-align: center;
   pointer-events: none;
-  z-index: 5;
+  z-index: 6;
 }
-.boss-hint[hidden] { display: none; }
+.boss-elem[hidden] { display: none; }
+.boss-weak { left: calc(25 * var(--u)); }
+.boss-resist { right: calc(25 * var(--u)); }
+.elem-cap {
+  font-size: calc(40 * var(--u)); font-weight: bold; line-height: 1.1;
+  color: #fff; background: #000;
+  border: calc(6 * var(--u)) solid #fff; border-radius: calc(10 * var(--u));
+  padding: calc(4 * var(--u)) calc(16 * var(--u));
+  white-space: nowrap;
+}
+.boss-weak .elem-cap { border-color: #ffd23c; color: #ffd23c; }
+.boss-resist .elem-cap { border-color: #9ab; color: #cde; }
+.elem-icons { display: flex; gap: calc(12 * var(--u)); }
+.elem-icon {
+  width: calc(140 * var(--u)); height: calc(140 * var(--u));
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: calc(80 * var(--u)); line-height: 1;
+  background: radial-gradient(circle at 35% 30%, #fff8, var(--c) 60%);
+  border: calc(6 * var(--u)) solid #fff;
+  box-shadow: 0 0 0 calc(4 * var(--u)) #000, 0 0 calc(24 * var(--u)) var(--c);
+}
+.elem-icons.two .elem-icon { width: calc(110 * var(--u)); height: calc(110 * var(--u)); font-size: calc(60 * var(--u)); }
+.boss-resist .elem-icon { filter: saturate(.7); }
+.elem-name {
+  width: 100%;
+  font-size: calc(34 * var(--u)); font-weight: bold; line-height: 1.2;
+  color: #fff;
+  -webkit-text-stroke: calc(8 * var(--u)) #000; paint-order: stroke fill;
+  white-space: pre;
+  overflow: hidden;
+}
 .boss-hp {
   position: absolute;
   left: calc(40 * var(--u)); width: calc(970 * var(--u));
@@ -800,8 +841,8 @@ button {
 .orb.full::after {
   content: "タップ！";
   position: absolute;
-  left: calc(100% + 14 * var(--u)); top: 50%;
-  transform: translateY(-50%);
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
   font-size: calc(40 * var(--u));
   font-weight: bold;
   color: #fff;

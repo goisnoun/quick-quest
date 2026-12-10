@@ -1566,6 +1566,7 @@ const QQ_DATA = {
   {
    "name": "フラスコン",
    "band": null,
+   "appearLv": 1,
    "levelup": 1,
    "hp": 5,
    "defAttack": 10,
@@ -1579,6 +1580,7 @@ const QQ_DATA = {
   {
    "name": "フラスコンダイ",
    "band": null,
+   "appearLv": 2,
    "levelup": 1,
    "hp": 10,
    "defAttack": 20,
@@ -1592,6 +1594,7 @@ const QQ_DATA = {
   {
    "name": "フラスコンエコ",
    "band": null,
+   "appearLv": 3,
    "levelup": 2,
    "hp": 10,
    "defAttack": 50,
@@ -1605,6 +1608,7 @@ const QQ_DATA = {
   {
    "name": "フラスコンギャル",
    "band": null,
+   "appearLv": 4,
    "levelup": 2,
    "hp": 10,
    "defAttack": 100,
@@ -1618,6 +1622,7 @@ const QQ_DATA = {
   {
    "name": "メタルフラスコン",
    "band": null,
+   "appearLv": 5,
    "levelup": 30,
    "hp": 5,
    "defAttack": 200,
@@ -1631,6 +1636,7 @@ const QQ_DATA = {
   {
    "name": "びっくり岩",
    "band": null,
+   "appearLv": 10,
    "levelup": -3,
    "hp": 10,
    "defAttack": 20,
@@ -1644,6 +1650,7 @@ const QQ_DATA = {
   {
    "name": "カタブツ",
    "band": null,
+   "appearLv": 10,
    "levelup": 3,
    "hp": 300,
    "defAttack": 20,
@@ -1657,6 +1664,7 @@ const QQ_DATA = {
   {
    "name": "ドラゴンキング",
    "band": "青 Lv1～10",
+   "appearLv": 1,
    "levelup": "-",
    "hp": 1000,
    "defAttack": 100,
@@ -1670,6 +1678,7 @@ const QQ_DATA = {
   {
    "name": "ドラゴンキングR",
    "band": "赤 Lv11～20",
+   "appearLv": 10,
    "levelup": "-",
    "hp": 2000,
    "defAttack": 100,
@@ -1683,6 +1692,7 @@ const QQ_DATA = {
   {
    "name": "ドラゴンキングSR",
    "band": "黄 Lv21～30",
+   "appearLv": 20,
    "levelup": "-",
    "hp": 3000,
    "defAttack": 100,
@@ -1696,6 +1706,7 @@ const QQ_DATA = {
   {
    "name": "ドラゴンキングSSR",
    "band": "白 Lv31～",
+   "appearLv": 30,
    "levelup": "-",
    "hp": 4000,
    "defAttack": 100,
@@ -1709,6 +1720,7 @@ const QQ_DATA = {
   {
    "name": "ゴーストキング",
    "band": "緑 Lv1～10",
+   "appearLv": 1,
    "levelup": "-",
    "hp": 2000,
    "defAttack": 500,
@@ -1722,6 +1734,7 @@ const QQ_DATA = {
   {
    "name": "ゴーストキングR",
    "band": "赤 Lv11～20",
+   "appearLv": 10,
    "levelup": "-",
    "hp": 4000,
    "defAttack": 500,
@@ -1735,6 +1748,7 @@ const QQ_DATA = {
   {
    "name": "ゴーストキングSR",
    "band": "青 Lv21～30",
+   "appearLv": 20,
    "levelup": "-",
    "hp": 6000,
    "defAttack": 500,
@@ -1748,6 +1762,7 @@ const QQ_DATA = {
   {
    "name": "ゴーストキングSSR",
    "band": "白 Lv31～",
+   "appearLv": 30,
    "levelup": "-",
    "hp": 8000,
    "defAttack": 500,
@@ -1761,6 +1776,7 @@ const QQ_DATA = {
   {
    "name": "ウィッチクィーン",
    "band": "白 Lv40～",
+   "appearLv": 40,
    "levelup": "-",
    "hp": 1000,
    "defAttack": "無効",
@@ -1774,6 +1790,7 @@ const QQ_DATA = {
   {
    "name": "ウィッチクィーンR",
    "band": "黒",
+   "appearLv": 50,
    "levelup": "-",
    "hp": 2000,
    "defAttack": "無効",
@@ -1787,6 +1804,7 @@ const QQ_DATA = {
   {
    "name": "ウィッチクィーンSR",
    "band": "青緑",
+   "appearLv": 60,
    "levelup": "-",
    "hp": 3000,
    "defAttack": "無効",
@@ -1800,6 +1818,7 @@ const QQ_DATA = {
   {
    "name": "ウィッチクィーンSSR",
    "band": "紫",
+   "appearLv": 70,
    "levelup": "-",
    "hp": 4000,
    "defAttack": "無効",
@@ -1813,6 +1832,7 @@ const QQ_DATA = {
   {
    "name": "オニキング",
    "band": "赤 Lv50～",
+   "appearLv": 50,
    "levelup": "-",
    "hp": 2000,
    "defAttack": 100,
@@ -1826,6 +1846,7 @@ const QQ_DATA = {
   {
    "name": "オニキングR",
    "band": "青",
+   "appearLv": 60,
    "levelup": "-",
    "hp": 4000,
    "defAttack": 100,
@@ -1839,6 +1860,7 @@ const QQ_DATA = {
   {
    "name": "オニキングSR",
    "band": "黄",
+   "appearLv": 70,
    "levelup": "-",
    "hp": 6000,
    "defAttack": 100,
@@ -1852,6 +1874,7 @@ const QQ_DATA = {
   {
    "name": "オニキングSSR",
    "band": "白",
+   "appearLv": 80,
    "levelup": "-",
    "hp": 8000,
    "defAttack": 100,
