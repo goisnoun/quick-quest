@@ -620,10 +620,12 @@ screens.tavern = {
     setSprite($('#tavern-hero-img'), state.heroNo);
     $('#tavern-top').textContent = 'なかまを えらぼう！';
 
+    this.zukan = readZukan(); // NEW 表示用（図鑑にまだいないキャラ）
     this.slots = $$('.slot').map((el) => ({
       el,
       img: $('.sprite', el),
       name: $('.slot-name', el),
+      newEl: $(`.slot-new[data-i="${el.dataset.i}"]`),
       no: 0,
       spinning: true,
     }));
@@ -658,6 +660,7 @@ screens.tavern = {
     slot.no = c.no;
     setSprite(slot.img, c.no);
     slot.name.textContent = c.name;
+    slot.newEl.hidden = this.zukan.has(c.no);
   },
 
   spinTick() {
@@ -973,9 +976,15 @@ const ZAKO_ARENA_H = 957;        // 敵が動き回る範囲（1080×957。下�
 const ZAKO_MAX_ON_SCREEN = 4;   // 画面に同時に出ている敵の数（最大）
 const ZAKO_REFILL_SEC = 0.35;   // 敵がいなくなってから次の敵が出るまでの秒数（倒したら次が出る）
 const ZAKO_SIZE = 220;
+// ヒット反応（一撃で倒せなかったとき）：白く光る＋揺れる＋少しノックバック。被弾画像がある敵はそのあいだ切り替える
+const ZAKO_HIT = {
+  FLASH_MS: 140,     // 白く光る（被弾画像に切り替える）時間
+  KNOCKBACK: 46,     // 当たった位置から押し返す距離（1080基準）
+};
 // 見た目・出やすさ・動き・滞在時間（数値データは QQ_DATA.enemies から name で引く）
 //   moves：down 上→下／up 下→上／right 左→右／left 右→左（画面の端から出たら消える）、wander 自由に動き回る（端で反射）
 //   life ：この秒数たっても倒せなければ消える（経験値は入らない）
+//   hitImgs：被弾画像（ふだんの画像ファイル名 → 被弾画像ファイル名）。書いてある敵だけ、当たったときに切り替える
 const ZAKO_LOOKS = [
   { name: 'フラスコン',       weight: 40, imgs: ['teki_normal.png', 'enemy_green.png'], moves: ['wander', 'left', 'right'], life: 5.0 },
   { name: 'フラスコンダイ',   weight: 18, imgs: ['enemy_orange.png'], moves: ['down', 'wander'], life: 6.0 },
@@ -1157,7 +1166,8 @@ screens.zako = {
     }
     const el = document.createElement('img');
     el.className = 'enemy';
-    el.src = enemyUrl(pick(look.imgs));
+    const file = pick(look.imgs);
+    el.src = enemyUrl(file);
     el.alt = data.name;
     el.draggable = false;
     el.style.width = `calc(${size} * var(--u))`;
@@ -1166,6 +1176,8 @@ screens.zako = {
       data, el, x, y, size, slot: i, move, vx, vy,
       hp: num(data.hp), hits: 0, dead: false,
       metal: !!look.metal, life: look.life,
+      imgUrl: enemyUrl(file),
+      hitUrl: look.hitImgs?.[file] ? enemyUrl(look.hitImgs[file]) : null,
     };
     this.place(enemy);
     this.enemies[i] = enemy;
@@ -1210,12 +1222,10 @@ screens.zako = {
     enemy.hits += 1;
     state.zakoDamage += Math.min(dmg, enemy.hp);
     enemy.hp -= dmg;
-    playOnce(enemy.el, 'shake');
-    enemy.el.classList.add('hit');
-    setTimeout(() => enemy.el.classList.remove('hit'), 60);
     const r = this.arena.getBoundingClientRect();
     const ax = ((clientX - r.left) / r.width) * 1080;
     const ay = clientY - r.top;
+    if (enemy.hp > 0) this.hitReaction(enemy, ax, (ay / r.height) * ZAKO_ARENA_H);
     floatText(this.arena, ax, ay, dmg ? String(dmg) : 'きかない！', crit ? 'crit' : '');
     if (crit) floatText(this.arena, ax, ay - r.height * 0.05, 'かいしん！', 'crit-label');
     // 全体消滅ゲージ：1回の攻撃ごとに 会心合計 × NUKE_PER_CRIT を加算
@@ -1226,6 +1236,27 @@ screens.zako = {
     } else {
       this.setCombo(0);
     }
+  },
+
+  // 当たった手応え：白く光る（被弾画像があれば切り替え）＋揺れる＋当たった位置から少し押し返す
+  hitReaction(enemy, hx, hy) {
+    const el = enemy.el;
+    playOnce(el, 'shake');
+    clearTimeout(enemy.hitTimer);
+    if (enemy.hitUrl && cachedImage(enemy.hitUrl)?.naturalWidth) {
+      el.src = enemy.hitUrl;
+      enemy.hitTimer = setTimeout(() => { el.src = enemy.imgUrl; }, ZAKO_HIT.FLASH_MS);
+    } else {
+      el.classList.add('hit');
+      enemy.hitTimer = setTimeout(() => el.classList.remove('hit'), ZAKO_HIT.FLASH_MS);
+    }
+    const dx = enemy.x - hx;
+    const dy = enemy.y - hy;
+    const d = Math.hypot(dx, dy) || 1;
+    const half = enemy.size / 2;
+    enemy.x = clamp(enemy.x + (dx / d) * ZAKO_HIT.KNOCKBACK, half, 1080 - half);
+    enemy.y = clamp(enemy.y + (dy / d) * ZAKO_HIT.KNOCKBACK, half, ZAKO_ARENA_H - half);
+    this.place(enemy);
   },
 
   setCombo(n) {
@@ -1405,6 +1436,9 @@ const BOSS_REVEAL_DELAY_MS = 150; // 暗転が明けはじめるまで
 const BOSS_APPEAR_MSG_MS = 900;   // 「あらわれた！」の窓を出すまで
 const BOSS_CAMERA_WAIT_MS = 8000;
 const BOSS_HIT_MS = 90;
+const BOSS_HINT_MAX_LEVEL = 10;   // 開始Lvがこの値以下のあいだ、魔王戦で弱点（◎）と耐性（×）を色名つきで出す
+// データの色名 → ヒントに出す色名（判定に使う色の名前と同じ）
+const colorWords = (jp) => colorKeys(jp).map((k) => ELEMENTS[k].color).join('・');
 const BOSS_BAND_STEP = 10;      // band に Lv が書かれていない姿は、ひとつ前の姿の開始Lv＋この値から
 const bossHitUrl = (family) => enemyUrl(`boss${family}_hit.png`); // 被弾画像（無い系統は白く光らせる）
 // 画像がまだ無い系統は、ほかの系統の同じ段階の絵で代用する（素材が来たら自動で本物に切り替わる）
@@ -1530,6 +1564,14 @@ screens.boss = {
     $('#screen-boss').style.setProperty('--boss-color', css);
     $('#boss-name').textContent = form.data.name;
     $('#boss-color').textContent = form.colorName ? `${form.colorName}の まおう` : '';
+    // 開始Lv10までは、カメラの色の使い方を覚えるためのヒント（11からは出さない）
+    const hint = $('#boss-hint');
+    const weak = colorWords(form.data.weakness);
+    const resist = colorWords(form.data.resistance);
+    const showHint = state.startLevel <= BOSS_HINT_MAX_LEVEL && (weak || resist);
+    hint.hidden = !showHint;
+    hint.textContent = showHint ? [weak && `◎ ${weak}`, resist && `× ${resist}`].filter(Boolean).join('　') : '';
+    if (showHint) fitText(hint, hint);
     $('#boss-popups').innerHTML = '';
     $('#boss-count').classList.remove('danger');
     setMsg('#boss-msg', `まおう${form.data.name}が あらわれた！`);
@@ -2077,7 +2119,7 @@ async function boot() {
     discoverFieldBgs(), loadImage(IMG.box), loadImage(IMG.reset2), loadImage(IMG.mimic),
     loadImage(IMG.logo).then(makeLogoTransparent), preloadCharaSprites(HERO_NOS),
   ]);
-  [...ZAKO_LOOKS, METAL_LOOK].forEach((t) => t.imgs.forEach((f) => loadImage(enemyUrl(f))));
+  [...ZAKO_LOOKS, METAL_LOOK].forEach((t) => [...t.imgs, ...Object.values(t.hitImgs || {})].forEach((f) => loadImage(enemyUrl(f))));
   buildBossFamilies().forEach((f) => f.forms.forEach((fm) => loadImage(enemyUrl(`${fm.data.move}.png`))));
   buildBossFamilies().forEach((f) => loadImage(bossHitUrl(f.family)));
   ['assets/img/zako_background.png', 'assets/img/boss_background.png'].map(asset).forEach(loadImage);

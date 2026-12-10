@@ -216,7 +216,7 @@ button {
 .hud {
   position: absolute; left: 0; top: 0; width: 100%;
   height: calc(120 * var(--u));
-  background: #000 url("assets/img/hud_header.png?v=20261210k") no-repeat top left / 100% auto;
+  background: #000 url("assets/img/hud_header.png?v=20261210l") no-repeat top left / 100% auto;
   z-index: 30;
   pointer-events: none;
 }
@@ -238,7 +238,7 @@ button {
 
 /* ---------- 3. 酒場ルーレット ---------- */
 #screen-tavern {
-  background: var(--bands), #4a0022 url("assets/img/slot_background.png?v=20261210k") no-repeat top center / 100% auto;
+  background: var(--bands), #4a0022 url("assets/img/slot_background.png?v=20261210l") no-repeat top center / 100% auto;
 }
 .tavern-top {
   position: absolute;
@@ -263,6 +263,26 @@ button {
 .slot[data-i="0"] { left: calc(55 * var(--u)); }
 .slot[data-i="1"] { left: calc(415 * var(--u)); }
 .slot[data-i="2"] { left: calc(773 * var(--u)); }
+/* NEW（図鑑未登録）：スロットの枠のすぐ上 */
+.slot-new {
+  position: absolute;
+  top: calc(412 * var(--u));
+  width: calc(252 * var(--u));
+  text-align: center;
+  font-size: calc(54 * var(--u));
+  font-weight: bold;
+  line-height: 1;
+  color: #ffd23c;
+  -webkit-text-stroke: calc(12 * var(--u)) #000;
+  paint-order: stroke fill;
+  text-shadow: calc(5 * var(--u)) calc(5 * var(--u)) 0 #000;
+  pointer-events: none;
+  animation: blink .8s steps(1) infinite;
+}
+.slot-new[hidden] { display: none; }
+.slot-new[data-i="0"] { left: calc(55 * var(--u)); }
+.slot-new[data-i="1"] { left: calc(415 * var(--u)); }
+.slot-new[data-i="2"] { left: calc(773 * var(--u)); }
 .slot .sprite { width: calc(220 * var(--u)); height: calc(220 * var(--u)); margin-bottom: calc(10 * var(--u)); }
 .slot.spinning .sprite { filter: blur(calc(1.5 * var(--u))); }
 .slot-name {
@@ -512,7 +532,7 @@ button {
 .scene-dark.instant { transition: none; }
 
 /* ---------- 5. ザコ戦 ---------- */
-#screen-zako { background: var(--bands), #000 url("assets/img/zako_background.png?v=20261210k") no-repeat top center / 100% auto; }
+#screen-zako { background: var(--bands), #000 url("assets/img/zako_background.png?v=20261210l") no-repeat top center / 100% auto; }
 /* ザコ戦も魔王戦と同じ3段：上段＝敵（120〜1075）、中段＝全体消滅ゲージの玉（〜1430）、下段＝フッターのメッセージ */
 #screen-zako::before {
   content: "";
@@ -588,7 +608,8 @@ button {
   pointer-events: auto;
   animation: enemy-in .35s ease-out, bob 1.2s ease-in-out .35s infinite;
 }
-.enemy.hit { filter: brightness(2.2); }
+/* ヒット反応：魔王と同じ「白く光る」 */
+.enemy.hit { filter: brightness(2.5) saturate(0) drop-shadow(0 0 calc(10 * var(--u)) #fff); }
 .enemy.dead { animation: enemy-out .4s ease-out forwards; pointer-events: none; }
 .enemy.flee { animation: enemy-flee .5s ease-in forwards; pointer-events: none; }
 .enemy.vanish { animation: enemy-vanish .45s ease-in forwards; pointer-events: none; }
@@ -603,7 +624,7 @@ button {
 .zako-msg { font-size: calc(38 * var(--u)); line-height: 1.45; }
 
 /* ---------- 6. 魔王戦 ---------- */
-#screen-boss { background: var(--bands), #000 url("assets/img/boss_background.png?v=20261210k") no-repeat top center / 100% auto; }
+#screen-boss { background: var(--bands), #000 url("assets/img/boss_background.png?v=20261210l") no-repeat top center / 100% auto; }
 /* 3段レイアウト：上段＝魔王（背景画像の 〜1075）、中段＝ひかりの玉、下段＝メッセージ。
    背景画像の下半分（もとのメッセージ窓）は隠して、中段と下段を作り直す */
 #screen-boss::before {
@@ -633,6 +654,27 @@ button {
   text-shadow: calc(4 * var(--u)) calc(4 * var(--u)) 0 #000, 0 0 calc(18 * var(--u)) var(--boss-color, #fff);
   pointer-events: none;
 }
+/* 弱点・耐性のヒント（開始Lv10まで）：HPバーのすぐ下、魔王の窓の上のふち */
+.boss-hint {
+  position: absolute;
+  left: 50%; translate: -50% 0;
+  top: calc(414 * var(--u));
+  width: max-content;
+  max-width: calc(600 * var(--u));
+  font-size: calc(38 * var(--u));
+  font-weight: bold;
+  line-height: 1.2;
+  color: #fff;
+  background: #000;
+  border: calc(8 * var(--u)) solid #fff;
+  border-radius: calc(12 * var(--u));
+  box-shadow: 0 0 0 calc(4 * var(--u)) #000;
+  padding: calc(4 * var(--u)) calc(24 * var(--u));
+  white-space: pre;
+  pointer-events: none;
+  z-index: 5;
+}
+.boss-hint[hidden] { display: none; }
 .boss-hp {
   position: absolute;
   left: calc(40 * var(--u)); width: calc(970 * var(--u));

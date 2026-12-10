@@ -7,14 +7,14 @@
   <title>クイッククエスト</title>
   <!-- ?v= は更新のたびに変える（スマホや GitHub Pages に古いファイルが残ってページと食い違うのを防ぐ）。
        CSS・JS・このファイルの画像・style.css の背景画像の ?v= をそろえて上げる。main.js の画像は main.js の ?v= を自動で使う -->
-  <link rel="stylesheet" href="style.css?v=20261210k">
+  <link rel="stylesheet" href="style.css?v=20261210l">
 </head>
 <body>
   <div id="game">
 
     <!-- 1. タイトル -->
     <section id="screen-title" class="screen">
-      <img class="title-logo" src="assets/img/quick-quest-logo.png?v=20261210k" alt="QUICK QUEST">
+      <img class="title-logo" src="assets/img/quick-quest-logo.png?v=20261210l" alt="QUICK QUEST">
       <p class="title-sub">― じっかの いまで あそぼう ―</p>
       <button type="button" id="btn-title-start" class="fc-button title-start">▶ スタート</button>
       <button type="button" id="btn-title-zukan" class="fc-button title-zukan">ずかん</button>
@@ -49,6 +49,10 @@
         <button type="button" class="slot" data-i="0"><img class="sprite" alt=""><span class="slot-name"></span></button>
         <button type="button" class="slot" data-i="1"><img class="sprite" alt=""><span class="slot-name"></span></button>
         <button type="button" class="slot" data-i="2"><img class="sprite" alt=""><span class="slot-name"></span></button>
+        <!-- 図鑑にまだいないキャラが出たら、スロットの枠の上に NEW -->
+        <span class="slot-new" data-i="0" hidden>NEW</span>
+        <span class="slot-new" data-i="1" hidden>NEW</span>
+        <span class="slot-new" data-i="2" hidden>NEW</span>
       </div>
       <!-- 背景画像のメッセージ窓を床で隠して、窓を下へずらす -->
       <div class="tavern-floor"></div>
@@ -59,7 +63,7 @@
         <p id="tavern-msg">スロットを タップして なかまを とめよう</p>
         <div id="tavern-bonus" class="tavern-bonus" hidden></div>
         <button type="button" id="btn-depart" class="depart-btn" hidden>
-          <img src="assets/img/startbutton.png?v=20261210k" alt="しゅっぱつする">
+          <img src="assets/img/startbutton.png?v=20261210l" alt="しゅっぱつする">
         </button>
       </div>
     </section>
@@ -102,6 +106,8 @@
     <section id="screen-boss" class="screen">
       <div class="boss-name" id="boss-name"></div>
       <div class="boss-color" id="boss-color"></div>
+      <!-- 弱点（◎）と耐性（×）のヒント：開始Lv10まで -->
+      <div class="boss-hint" id="boss-hint" hidden></div>
       <div class="boss-hp"><div class="boss-hp-lost" id="boss-hp-lost"></div><span id="boss-hp-text"></span></div>
       <button type="button" class="boss-window" id="boss-window" aria-label="まおうを こうげき">
         <span class="boss-aura"></span>
@@ -188,7 +194,7 @@
          黒帯そのものは各画面の背景の下の部分（style.css の --band-*）で塗る -->
     <footer id="footer" class="footer">
       <a class="melon-link" id="melon-link" href="https://note.com/melonmask" target="_blank" rel="noopener" aria-label="メロン課長の note">
-        <img src="assets/img/melon-icon-pc.png?v=20261210k" alt="メロン課長">
+        <img src="assets/img/melon-icon-pc.png?v=20261210l" alt="メロン課長">
       </a>
       <!-- 自社バナー枠（表示 320×60px）のプレースホルダー。画像とリンク先は仮 -->
       <a class="ad-banner" id="ad-banner" href="https://note.com/" target="_blank" rel="noopener">
@@ -198,11 +204,11 @@
 
     <!-- リセットボタン：全画面の右下に常時表示（最前面） -->
     <button type="button" id="btn-reset" class="reset-btn" aria-label="リセット">
-      <img src="assets/img/reset-button.png?v=20261210k" alt="RESET">
+      <img src="assets/img/reset-button.png?v=20261210l" alt="RESET">
     </button>
 
   </div>
-  <script src="qq-data.js?v=20261210k"></script>
-  <script src="main.js?v=20261210k"></script>
+  <script src="qq-data.js?v=20261210l"></script>
+  <script src="main.js?v=20261210l"></script>
 </body>
 </html>
