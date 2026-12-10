@@ -1613,7 +1613,8 @@ screens.boss = {
     const combo = this.comboBonus;
     this.comboBonus = 0; // コンボ加算は最初の1発だけ
     if (def.immune) return { dmg: 0, mult, tag, combo: 0 };
-    if (def.nearlyImmune) return { dmg: RULE.MAGIC_NEARLY_IMMUNE_DAMAGE, mult, tag: 'nearly', combo: 0 };
+    // 魔法守備「ほぼ無効」（オニキング）：弱点のときだけ下の 勇者Lv × MAGIC_WEAK_PER_LEVEL が効く。弱点以外は 1
+    if (def.nearlyImmune && tag !== 'weak') return { dmg: RULE.MAGIC_NEARLY_IMMUNE_DAMAGE, mult, tag: 'nearly', combo: 0 };
     let dmg = Math.max(0, stats().magic * mult - def.value);
     // 弱点を突いたら 勇者Lv × MAGIC_WEAK_PER_LEVEL を基準にする（弱点なら倒せる強さ）
     if (tag === 'weak') dmg = Math.max(dmg, state.heroLevel * RULE.MAGIC_WEAK_PER_LEVEL);
