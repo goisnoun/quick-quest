@@ -5,15 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#001c58">
   <title>クイッククエスト</title>
-  <!-- CSS/JS の ?v= は更新のたびに変える（スマホに古いファイルが残ってページと食い違うのを防ぐ） -->
-  <link rel="stylesheet" href="style.css?v=20261210d">
+  <!-- ?v= は更新のたびに変える（スマホや GitHub Pages に古いファイルが残ってページと食い違うのを防ぐ）。
+       CSS・JS・このファイルの画像・style.css の背景画像の ?v= をそろえて上げる。main.js の画像は main.js の ?v= を自動で使う -->
+  <link rel="stylesheet" href="style.css?v=20261210e">
 </head>
 <body>
   <div id="game">
 
     <!-- 1. タイトル -->
     <section id="screen-title" class="screen">
-      <img class="title-logo" src="assets/img/quick-quest-logo.png" alt="QUICK QUEST">
+      <img class="title-logo" src="assets/img/quick-quest-logo.png?v=20261210e" alt="QUICK QUEST">
       <p class="title-sub">― じっかの いまで あそぼう ―</p>
       <button type="button" id="btn-title-start" class="fc-button title-start">▶ スタート</button>
       <button type="button" id="btn-title-zukan" class="fc-button title-zukan">ずかん</button>
@@ -34,7 +35,7 @@
           <span class="hero-name"></span>
         </button>
       </div>
-      <div class="fc-window hero-foot">えらんだ ゆうしゃが<br>パーティの せんとうに なるよ</div>
+      <div class="fc-window hero-foot">えらんだ ゆうしゃが パーティの せんとうに なるよ</div>
     </section>
 
     <!-- 3. 酒場ルーレット -->
@@ -65,7 +66,7 @@
         <p id="tavern-msg">スロットを タップして なかまを とめよう</p>
         <div id="tavern-bonus" class="tavern-bonus" hidden></div>
         <button type="button" id="btn-depart" class="depart-btn" hidden>
-          <img src="assets/img/startbutton.png" alt="しゅっぱつする">
+          <img src="assets/img/startbutton.png?v=20261210e" alt="しゅっぱつする">
         </button>
       </div>
     </section>
@@ -195,11 +196,11 @@
 
     <!-- リセットボタン：全画面の右下に常時表示（最前面） -->
     <button type="button" id="btn-reset" class="reset-btn" aria-label="リセット">
-      <img src="assets/img/reset-button.png" alt="RESET">
+      <img src="assets/img/reset-button.png?v=20261210e" alt="RESET">
     </button>
 
   </div>
-  <script src="qq-data.js?v=20261210d"></script>
-  <script src="main.js?v=20261210d"></script>
+  <script src="qq-data.js?v=20261210e"></script>
+  <script src="main.js?v=20261210e"></script>
 </body>
 </html>

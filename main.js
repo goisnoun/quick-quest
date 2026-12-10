@@ -26,12 +26,19 @@ const LS_OLD_KEYS = ['qq_playerLevel', 'qq_heroExp'];
 const LS_ZUKAN = 'qq_zukan';            // ずかん登録済みのキャラ no の配列
 const LS_BEST = 'qq_bestScore';
 
+/* 画像URLにも版番号（?v=）を付ける。差し替えた画像が、ブラウザや GitHub Pages のキャッシュに残った古い絵のままにならないように。
+   版番号は index.html で main.js に付けた ?v= をそのまま使う（更新のときは index.html の ?v= を上げるだけ） */
+const ASSET_V = (() => {
+  try { return new URL(document.currentScript.src).searchParams.get('v') || ''; } catch (e) { return ''; }
+})();
+const asset = (path) => (ASSET_V ? `${path}?v=${ASSET_V}` : path);
+
 const IMG = {
-  box: 'assets/img/map_box.png',
-  reset: 'assets/img/reset-button.png',
-  reset2: 'assets/img/reset2.png',
-  logo: 'assets/img/quick-quest-logo.png',
-  mimic: 'assets/enemy/mimic.png',
+  box: asset('assets/img/map_box.png'),
+  reset: asset('assets/img/reset-button.png'),
+  reset2: asset('assets/img/reset2.png'),
+  logo: asset('assets/img/quick-quest-logo.png'),
+  mimic: asset('assets/enemy/mimic.png'),
 };
 
 /* 移動フェーズの背景ステージ。ランの開始Lv（クリア回数+1）が minLevel 以上のステージが候補になり、
@@ -41,17 +48,17 @@ const FIELD_STAGES = [
   { name: 'フィールド', minLevel: 1, imgs: ['assets/img/field1.png', 'assets/img/field2.png', 'assets/img/field3.png'] },
   { name: '城内', minLevel: FIELD_CASTLE_LEVEL, imgs: ['assets/img/adventure1.png', 'assets/img/adventure2.png', 'assets/img/adventure3.png'] },
 ];
-const allFieldBgs = () => FIELD_STAGES.flatMap((st) => st.imgs);
+const allFieldBgs = () => FIELD_STAGES.flatMap((st) => st.imgs).map(asset);
 function fieldBgPool(startLevel) {
   const ok = (url) => cachedImage(url)?.naturalWidth;
-  const pool = FIELD_STAGES.filter((st) => st.minLevel <= startLevel).flatMap((st) => st.imgs).filter(ok);
+  const pool = FIELD_STAGES.filter((st) => st.minLevel <= startLevel).flatMap((st) => st.imgs).map(asset).filter(ok);
   if (pool.length) return pool;
   // その帯の絵がまだ無いときは、読み込めた絵のどれかで代用する
   return allFieldBgs().filter(ok);
 }
 
-const spriteUrl = (no, frame) => `assets/chara/chara${String(no).padStart(2, '0')}_${frame}.png`;
-const enemyUrl = (file) => `assets/enemy/${file}`;
+const spriteUrl = (no, frame) => asset(`assets/chara/chara${String(no).padStart(2, '0')}_${frame}.png`);
+const enemyUrl = (file) => asset(`assets/enemy/${file}`);
 
 /* =========================================================
    パラメーターの調整値（データそのものは qq-data.js）
@@ -446,6 +453,7 @@ function playOnce(el, cls) {
 function showBanner(id, html) {
   const el = $(id);
   el.innerHTML = html;
+  fitText(el, el);
   playOnce(el, 'on');
 }
 /* 画面に入りなおしたとき、前回の演出（.on のアニメーション）がもう一度流れないように消す */
@@ -459,14 +467,19 @@ function setOrbVars(scr) {
   scr.style.setProperty('--orb-top', `calc(${ORB.centerY - ORB.size / 2} * var(--u))`);
   scr.style.setProperty('--orb-ring', `calc(${ORB.ring} * var(--u))`);
 }
-/* メッセージを枠の中に収める：はみ出すときは文字を少しずつ小さくする（改行は自動で折り返す） */
-const FIT_MIN_SCALE = 0.6;
+/* 白枠メッセージの改行ルール：自動では折り返さず（CSS で white-space: pre / nowrap）、
+   1行が枠からはみ出すときは文字を少しずつ小さくして収める。
+   改行は、意味の塊が分かれるところ（例：アイテム名 と AP＋○）にだけ文の中で \n や <br> を入れる */
+const FIT_MIN_SCALE = 0.5;
 function fitText(el, box = el.parentElement) {
   el.style.fontSize = '';
   const base = parseFloat(getComputedStyle(el).fontSize);
   if (!base || !box) return;
+  const over = () => box.scrollHeight > box.clientHeight + 1
+    || box.scrollWidth > box.clientWidth + 1
+    || el.scrollWidth > el.clientWidth + 1;
   let scale = 1;
-  while (box.scrollHeight > box.clientHeight + 1 && scale > FIT_MIN_SCALE) {
+  while (over() && scale > FIT_MIN_SCALE) {
     scale = Math.max(FIT_MIN_SCALE, scale - 0.05);
     el.style.fontSize = `${base * scale}px`;
   }
@@ -549,6 +562,7 @@ screens.hero = {
       $('.hero-name', card).textContent = charaName(no);
       phase.on(card, 'click', () => this.choose(no, card));
     });
+    $$('.hero-head, .hero-foot').forEach((el) => fitText(el, el));
   },
   choose(no, card) {
     if ($('.hero-card.picked')) return;
@@ -712,7 +726,7 @@ screens.field = {
     ctx.imageSmoothingEnabled = false;
 
     const bgs = fieldBgPool(state.heroLevel); // フィールドに入る時点の勇者Lv ＝ ランの開始Lv
-    this.bgUrl = bgs.length ? pick(bgs) : FIELD_STAGES[FIELD_STAGES.length - 1].imgs[0];
+    this.bgUrl = bgs.length ? pick(bgs) : asset(FIELD_STAGES[FIELD_STAGES.length - 1].imgs[0]);
     $('#screen-field').style.backgroundImage = `url("${this.bgUrl}")`;
 
     this.partyY = this.layoutParty(state.party.map(() => ({ top: 0, bottom: 1 })));
@@ -818,7 +832,7 @@ screens.field = {
     this.mimic = null;
     recordDefeat('ミミック', SCORE.PER_KILL);
     setMsg('#field-msg', 'ミミックを やっつけた！\nぼうけんを つづけよう');
-    this.showPopup(m.x, m.y, 'ミミックを<br><b>やっつけた！</b>');
+    this.showPopup(m.x, m.y, '<b>ミミックを やっつけた！</b>');
   },
 
   draw(ctx, scroll, boxes) {
@@ -900,6 +914,7 @@ screens.field = {
     const pop = this.showPopup(box.x, box.y, '<span></span><br><b></b>');
     pop.firstChild.textContent = item.name;
     pop.lastChild.textContent = eff;
+    fitText(pop, pop);
   },
 
   showPopup(x, y, html) {
@@ -911,6 +926,7 @@ screens.field = {
     pop.innerHTML = html;
     pop.addEventListener('animationend', () => pop.remove());
     $('#field-popups').appendChild(pop);
+    fitText(pop, pop);
     return pop;
   },
 };
@@ -1202,7 +1218,7 @@ screens.zako = {
     const r = this.arena.getBoundingClientRect();
     const ty = (enemy.y / ZAKO_ARENA_H) * r.height - 30;
     if (pts) floatText(this.arena, enemy.x, ty, `EXP ${pts > 0 ? '+' : ''}${pts}`, pts > 0 ? 'exp' : 'down');
-    if (enemy.metal) showBanner('#zako-banner', `${enemy.data.name}を<br>たおした！<small>けいけんち +${pts}${moved ? `　レベル +${moved}` : ''}</small>`);
+    if (enemy.metal) showBanner('#zako-banner', `${enemy.data.name}を たおした！<small>けいけんち +${pts}${moved ? `　レベル +${moved}` : ''}</small>`);
     else if (moved < 0) showBanner('#zako-banner', `じばくした！<small>レベルが ${-moved} さがった…</small>`);
     else if (pts < 0) showBanner('#zako-banner', `じばくした！<small>けいけんちが ${-pts} へった…</small>`);
     else if (moved > 0) showBanner('#zako-banner', `レベルアップ！<small>Lv ${state.heroLevel}　こうげき・まほう +${moved}</small>`);
@@ -1452,7 +1468,8 @@ screens.boss = {
     phase.later(BOSS_REVEAL_DELAY_MS, () => intro.classList.remove('on'));
     const appear = $('#boss-appear');
     appear.classList.remove('on');
-    appear.textContent = `まおう${form.data.name}が\nあらわれた！`;
+    appear.textContent = `まおう${form.data.name}が あらわれた！`;
+    fitText(appear, appear);
     phase.later(BOSS_APPEAR_MSG_MS, () => appear.classList.add('on'));
     const img = $('#boss-img');
     img.className = 'appear';
@@ -1475,7 +1492,7 @@ screens.boss = {
     $('#boss-color').textContent = form.colorName ? `${form.colorName}の まおう` : '';
     $('#boss-popups').innerHTML = '';
     $('#boss-count').classList.remove('danger');
-    setMsg('#boss-msg', `まおう${form.data.name}が\nあらわれた！`);
+    setMsg('#boss-msg', `まおう${form.data.name}が あらわれた！`);
     this.updateHp();
     this.updateCount();
     refreshHud('boss');
@@ -1500,7 +1517,7 @@ screens.boss = {
       this.running = true;
       $('#boss-appear').classList.remove('on');
       if (!this.camera) $('#orb').classList.add('no-camera');
-      setMsg('#boss-msg', 'れんだで こうげき！\nゲージが たまったら\nひかりの玉を タップ！');
+      setMsg('#boss-msg', 'れんだで こうげき！\nゲージが たまったら ひかりの玉を タップ！');
       phase.loop((dt) => {
         if (this.done) return false;
         if (!this.superBusy) this.timeLeft = Math.max(0, this.timeLeft - dt);
@@ -1701,7 +1718,7 @@ screens.boss = {
 
       img.src = this.imgUrl;
       img.classList.add('defeated');
-      showBanner('#boss-banner', `${this.data.name}を<br>たおした！`);
+      showBanner('#boss-banner', `${this.data.name}を たおした！`);
       $('#boss-appear').classList.remove('on');
       recordDefeat(this.data.name, SCORE.CLEAR_BONUS);
       setMsg('#boss-msg', `${this.data.name}を やっつけた！`);
@@ -1710,7 +1727,7 @@ screens.boss = {
       // 時間切れ：魔王の攻撃で全滅
       $('#boss-dark').classList.add('on');
       $('#orb').classList.remove('full');
-      showBanner('#boss-banner', 'まおうの<br>こうげき！');
+      showBanner('#boss-banner', 'まおうの こうげき！');
       $('#boss-appear').classList.remove('on');
       setMsg('#boss-msg', `${this.data.name}の こうげき！`);
       phase.later(700, () => {
@@ -1796,6 +1813,7 @@ screens.result = {
     const head = $('#result-head');
     head.className = `fc-window result-head ${state.bossCleared ? 'clear' : 'fail'}`;
     head.textContent = state.bossCleared ? `${state.bossName}を たおした！` : `${state.bossName}に やられた…`;
+    fitText(head, head);
 
     const party = $('#result-party');
     party.innerHTML = '';
@@ -1863,6 +1881,7 @@ screens.result = {
     if (state.zukanNew) lines.push(`ずかんに ${state.zukanNew}人 とうろく！`);
     lines.push(`つぎは ゆうしゃLv${state.playerLevel} から スタート`);
     $('#result-level').textContent = lines.join('\n');
+    fitText($('#result-level'), $('#result-level'));
 
     this.total = total;
     phase.on($('#btn-to-title'), 'click', () => go('title'));
@@ -1984,6 +2003,7 @@ async function boot() {
   }
   go('title');
   status.textContent = 'よみこみちゅう…';
+  fitText(status, status);
 
   await Promise.all([
     ...allFieldBgs().map(loadImage), loadImage(IMG.box), loadImage(IMG.reset2), loadImage(IMG.mimic),
@@ -1992,7 +2012,7 @@ async function boot() {
   [...ZAKO_LOOKS, METAL_LOOK].forEach((t) => t.imgs.forEach((f) => loadImage(enemyUrl(f))));
   buildBossFamilies().forEach((f) => f.forms.forEach((fm) => loadImage(enemyUrl(`${fm.data.move}.png`))));
   buildBossFamilies().forEach((f) => loadImage(bossHitUrl(f.family)));
-  ['assets/img/zako_background.png', 'assets/img/boss_background.png'].forEach(loadImage);
+  ['assets/img/zako_background.png', 'assets/img/boss_background.png'].map(asset).forEach(loadImage);
 
   status.textContent = '';
   startBtn.disabled = false;

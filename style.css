@@ -229,7 +229,7 @@ button {
 
 /* ---------- 3. 酒場ルーレット ---------- */
 #screen-tavern {
-  background: #4a0022 url("assets/img/slot_background.png") no-repeat top center / 100% auto;
+  background: #4a0022 url("assets/img/slot_background.png?v=20261210e") no-repeat top center / 100% auto;
 }
 .tavern-top {
   position: absolute;
@@ -345,7 +345,7 @@ button {
 
 /* ---------- 4. 移動・宝箱フェーズ ---------- */
 #screen-field {
-  background: #000 url("assets/img/adventure1.png") no-repeat top center / 100% auto;
+  background: #000 url("assets/img/adventure1.png?v=20261210e") no-repeat top center / 100% auto;
 }
 #field-canvas {
   position: absolute;
@@ -404,7 +404,11 @@ button {
   z-index: 4;
   pointer-events: none;
 }
-#field-msg { white-space: pre-line; }
+#field-msg { white-space: pre; }
+/* 白枠メッセージは自動で折り返さない（はみ出す分は main.js の fitText で文字を縮める）。改行は文の中の \n / <br> だけ */
+#tavern-msg, .banner, .msg-window, .popup, .zako-combo, .title-status, .result-head, .result-level, .hero-head, .hero-foot, .tavern-bonus p, .boss-count {
+  white-space: pre;
+}
 
 /* ---------- 共通：フラッシュ・バナー・ダメージ数字 ---------- */
 .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 8; }
@@ -484,7 +488,7 @@ button {
 .scene-dark.instant { transition: none; }
 
 /* ---------- 5. ザコ戦 ---------- */
-#screen-zako { background: #000 url("assets/img/zako_background.png") no-repeat top center / 100% auto; }
+#screen-zako { background: #000 url("assets/img/zako_background.png?v=20261210e") no-repeat top center / 100% auto; }
 /* ザコ戦も魔王戦と同じ3段：上段＝敵（118〜1075）、中段＝全体消滅ゲージの玉、下段＝メッセージ */
 #screen-zako::before {
   content: "";
@@ -555,7 +559,7 @@ button {
 .zako-msg .time-bar { margin-bottom: calc(14 * var(--u)); }
 
 /* ---------- 6. 魔王戦 ---------- */
-#screen-boss { background: #000 url("assets/img/boss_background.png") no-repeat top center / 100% auto; }
+#screen-boss { background: #000 url("assets/img/boss_background.png?v=20261210e") no-repeat top center / 100% auto; }
 /* 3段レイアウト：上段＝魔王（背景画像の 〜1075）、中段＝ひかりの玉、下段＝メッセージ。
    背景画像の下半分（もとのメッセージ窓）は隠して、中段と下段を作り直す */
 #screen-boss::before {
@@ -638,7 +642,7 @@ button {
 .boss-window img.appear { animation: boss-appear 1.2s ease-out; }
 @keyframes boss-appear { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; transform: scale(1.06); } 100% { transform: scale(1); } }
 /* 「まおう○○が あらわれた！」：魔王の窓の下あたりに出す */
-.boss-appear { top: calc(880 * var(--u)); font-size: calc(52 * var(--u)); white-space: pre-line; z-index: 13; opacity: 0; transition: opacity .25s; }
+.boss-appear { top: calc(900 * var(--u)); font-size: calc(52 * var(--u)); z-index: 13; opacity: 0; transition: opacity .25s; }
 .boss-appear.on { opacity: 1; }
 .boss-window img.defeated { animation: boss-down 1.6s steps(8) forwards; }
 @keyframes boss-down { 0% { opacity: 1; filter: brightness(1); } 50% { filter: brightness(3); } 100% { opacity: 0; transform: translateY(calc(60 * var(--u))); } }
@@ -661,7 +665,7 @@ button {
 .boss-count-cap { font-size: calc(28 * var(--u)); color: #ffd23c; margin-bottom: calc(4 * var(--u)); }
 #boss-count { font-size: calc(78 * var(--u)); font-weight: bold; font-variant-numeric: tabular-nums; }
 #boss-count.danger { color: #ff4060; }
-#boss-msg { font-size: calc(34 * var(--u)); line-height: 1.4; white-space: pre-line; }
+#boss-msg { font-size: calc(34 * var(--u)); line-height: 1.4; white-space: pre; flex: 1; min-width: 0; overflow: hidden; }
 
 /* ひかりの玉：画面中央（サイズと位置は main.js の ORB 定数から CSS 変数で渡す） */
 .orb {
@@ -800,7 +804,7 @@ button {
 #result-items li::before { content: "▶ "; }
 #result-items li.none::before { content: ""; }
 #result-total { color: #fff; }
-.result-level { text-align: center; font-size: calc(32 * var(--u)); line-height: 1.4; color: #fff; white-space: pre-line; padding: calc(12 * var(--u)) calc(24 * var(--u)); }
+.result-level { text-align: center; font-size: calc(32 * var(--u)); line-height: 1.4; color: #fff; white-space: pre; padding: calc(12 * var(--u)) calc(24 * var(--u)); }
 .result-buttons { display: flex; justify-content: center; gap: calc(40 * var(--u)); }
 .result-buttons .fc-button { font-size: calc(44 * var(--u)); padding: calc(16 * var(--u)) calc(36 * var(--u)); }
 
