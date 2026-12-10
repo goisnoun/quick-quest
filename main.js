@@ -716,8 +716,6 @@ screens.tavern = {
 const FIELD = {
   W: 1080,
   H: 1310,          // キャンバスの高さ（ヘッダー 120 とフッター 1430 のあいだ）
-  SRC_TOP: 585,     // 背景の絵から切り出す帯の上端（絵の中央 (1920 − 750) / 2）。下の FIELD_SRC_TOP で絵ごとに変えられる
-  SRC_H: 750,
   SPEED: 340,
   SPRITE: 150,
   PARTY_X: 540,
@@ -733,9 +731,15 @@ const FIELD = {
   MIMIC_SIZE: 190,
   EXIT_SPEED: 520,  // 移動の終わり：背景は止めたまま、勇者たちがこの速さで画面の外へ歩いて出る
 };
-// 上の帯やメッセージ窓が描かれた古い絵は、そこを避けて切り出す（ファイル名 → 切り出す帯の上端）
-const FIELD_SRC_TOP = { 'castle1.png': 118 };
-const fieldSrcTop = (url) => FIELD_SRC_TOP[(url || '').split('/').pop().split('?')[0]] ?? FIELD.SRC_TOP;
+// 背景のスクロール：絵をそのまま縦にくり返す（ラップ）。上下反転はしない（木や山が逆さまにならない）。
+// ふつうは絵の全体（0〜1920）をくり返す。上の帯（〜116）とメッセージ窓（1280〜）が描かれた古い絵は、そのあいだだけを使う
+const FIELD_SRC_FULL = [0, 1920];
+const FIELD_SRC_RANGE = {          // ファイル名 → [切り出す上端, 下端]
+  'field2.png': [116, 1272],
+  'cave2.png': [116, 1272],
+  'castle1.png': [116, 1272],
+};
+const fieldSrcRange = (url) => FIELD_SRC_RANGE[(url || '').split('/').pop().split('?')[0]] || FIELD_SRC_FULL;
 const mimicRate = () => Math.min(RULE.MIMIC_MAX, stats().luck * RULE.MIMIC_PER_LUCK);
 
 // 宝箱で増えた分を「AP＋○ MP＋○」の形に（増えたほうだけ）
@@ -868,20 +872,17 @@ screens.field = {
 
   draw(ctx, scroll, boxes) {
     const bg = cachedImage(this.bgUrl);
-    const { W, H, SRC_H } = FIELD;
-    const SRC_TOP = fieldSrcTop(this.bgUrl);
-    const period = SRC_H * 2;
+    const { W, H } = FIELD;
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
     if (bg && bg.complete && bg.naturalWidth) {
-      const offset = scroll % period;
-      for (let y0 = -offset; y0 < H; y0 += period) {
-        ctx.drawImage(bg, 0, SRC_TOP, W, SRC_H, 0, Math.floor(y0), W, SRC_H);
-        ctx.save();
-        ctx.translate(0, Math.floor(y0) + SRC_H * 2);
-        ctx.scale(1, -1);
-        ctx.drawImage(bg, 0, SRC_TOP, W, SRC_H, 0, 0, W, SRC_H);
-        ctx.restore();
+      // 絵の [top, bottom) を縦に並べてくり返す（下端の次に上端がそのままつながる）
+      const [top, bottom] = fieldSrcRange(this.bgUrl);
+      const k = bg.naturalWidth / W;   // 絵の大きさが 1080 幅でなくても合わせる
+      const h = bottom - top;
+      const start = -Math.floor(scroll % h);
+      for (let y0 = start; y0 < H; y0 += h) {
+        ctx.drawImage(bg, 0, top * k, W * k, h * k, 0, y0, W, h);
       }
     }
     const boxImg = cachedImage(IMG.box);
