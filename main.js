@@ -26,6 +26,7 @@ const LS_HERO = 'qq_hero';
 const LS_OLD_KEYS = ['qq_playerLevel', 'qq_heroExp'];
 const LS_ZUKAN = 'qq_zukan';            // ずかん登録済みのキャラ no の配列
 const LS_BEST = 'qq_bestScore';
+const LS_BEST_DAMAGE = 'qq_bestDamage';   // 最大ダメージモードの自己ベスト（魔王への総ダメージ）
 
 /* 画像URLにも版番号（?v=）を付ける。差し替えた画像が、ブラウザや GitHub Pages のキャッシュに残った古い絵のままにならないように。
    版番号は index.html で main.js に付けた ?v= をそのまま使う（更新のときは index.html の ?v= を上げるだけ） */
@@ -107,18 +108,15 @@ const RULE = {
   // 経験値：敵の levelup を経験値として足し、この点数ごとに勇者レベル +1（端数は持ち越し）
   // 1 ＝ 1ポイントで1レベル。レベルアップで上がるのは勇者の こうげき・まほう だけ（仲間は上がらない）
   EXP_PER_LEVEL: 1,
-  // 速さ → ザコ戦で出てくる総数
-  ZAKO_COUNT_BASE: 14,
-  ZAKO_COUNT_PER_SPEED: 1,
-  ZAKO_COUNT_MAX: 60,
   // 運 → ミミック出現率
   MIMIC_PER_LUCK: 0.005,
   MIMIC_MAX: 0.25,
   // 大魔法の属性倍率
-  MAGIC_MULT_WEAK: 10,
-  MAGIC_MULT_NORMAL: 5,
-  MAGIC_MULT_RESIST: 2,
-  MAGIC_WEAK_PER_LEVEL: 100,     // 弱点の大魔法のダメージ ＝ 勇者Lv × この値（ふつうの計算のほうが大きければそちら）
+  // 大魔法のダメージ ＝ 勇者Lv × 係数（弱点／通常／耐性）。魔王の魔法守備では減らない。
+  // 魔法合計は ダメージではなく、ひかりの玉の初期ポイント（＝撃てる回数）に効く
+  MAGIC_WEAK_PER_LEVEL: 100,
+  MAGIC_NORMAL_PER_LEVEL: 40,
+  MAGIC_RESIST_PER_LEVEL: 15,
   MAGIC_NEARLY_IMMUNE_DAMAGE: 1, // 魔法守備「ほぼ無効」のときの大魔法ダメージ
   COMBO_MAGIC_BONUS: 2,          // ザコ戦の最大コンボ × この値 を、魔王戦の最初の大魔法に加算
 };
@@ -138,6 +136,83 @@ function readDef(v) {
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 // 敵の出現LV（データの appearLv。無い敵は Lv1 から）
 const appearLv = (e) => (typeof e?.appearLv === 'number' ? e.appearLv : 1);
+
+/* ---------------------------------------------------------
+   効果音（8ビット風）：Web Audio API の発振器（矩形波など）で鳴らす。音源ファイル・ライブラリは使わない。
+   ブラウザは最初のタップまで音を出せないので、最初の pointerdown で AudioContext を作る。ON/OFF はタイトルのボタン
+   --------------------------------------------------------- */
+const LS_SOUND = 'qq_sound';             // 'off' なら音を出さない
+const SE_VOLUME = 0.12;                  // 全体の音量
+const sound = {
+  ctx: null,
+  on: localStorage.getItem(LS_SOUND) !== 'off',
+  unlock() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try { this.ctx = new AC(); } catch (e) { this.ctx = null; }
+  },
+  setOn(on) {
+    this.on = on;
+    localStorage.setItem(LS_SOUND, on ? 'on' : 'off');
+  },
+  // 1音：周波数 f（to があれば to へすべらせる）、長さ dur 秒、開始 at 秒後
+  tone(f, dur, { type = 'square', to = null, at = 0, vol = 1 } = {}) {
+    const c = this.ctx;
+    if (!c || !this.on) return;
+    const t = c.currentTime + at;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f, t);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(SE_VOLUME * vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(c.destination);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  },
+  // ノイズ（爆発など）
+  noise(dur, { at = 0, vol = 1 } = {}) {
+    const c = this.ctx;
+    if (!c || !this.on) return;
+    const t = c.currentTime + at;
+    const len = Math.floor(c.sampleRate * dur);
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const d = buf.getChannelData(0);
+    let v = 0;
+    for (let i = 0; i < len; i++) { if (i % 8 === 0) v = Math.random() * 2 - 1; d[i] = v; } // 8サンプルずつ同じ値＝ザラっとした音
+    const src = c.createBufferSource();
+    const g = c.createGain();
+    src.buffer = buf;
+    g.gain.setValueAtTime(SE_VOLUME * 1.6 * vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(g).connect(c.destination);
+    src.start(t);
+  },
+  seq(notes, step, opts = {}) { notes.forEach((f, i) => { if (f) this.tone(f, step * 0.95, { ...opts, at: i * step }); }); },
+  lastHit: 0,
+};
+// 場面ごとの音（名前 → 鳴らし方）
+const SE = {
+  hit() { const now = performance.now(); if (now - sound.lastHit < 45) return; sound.lastHit = now; sound.tone(520, 0.06, { to: 260 }); },
+  crit() { sound.seq([880, 1320, 1760], 0.045); sound.noise(0.12, { vol: 0.6 }); },
+  levelup() { sound.seq([523, 659, 784, 1047], 0.06); },
+  leveldown() { sound.seq([392, 311, 233], 0.08, { type: 'triangle' }); },
+  box() { sound.tone(988, 0.07); sound.tone(1319, 0.18, { at: 0.07 }); },
+  mimic() { sound.tone(330, 0.35, { type: 'sawtooth', to: 110, vol: 0.8 }); sound.tone(220, 0.25, { type: 'square', to: 90, at: 0.1, vol: 0.6 }); },
+  mimicHit() { sound.tone(300, 0.05, { to: 180 }); },
+  nuke() { sound.noise(0.7); sound.tone(160, 0.6, { to: 40, type: 'square' }); },
+  orbTick() { sound.tone(880, 0.08); },
+  superCast() { sound.tone(200, 0.45, { to: 1600, type: 'sawtooth', vol: 0.7 }); sound.noise(0.35, { at: 0.35, vol: 0.8 }); },
+  bossAppear() { sound.seq([196, 185, 147, 0, 110], 0.16, { type: 'square', vol: 0.9 }); },
+  clear() { sound.seq([523, 523, 523, 698, 880, 0, 784, 1047], 0.11); },
+  wipe() { sound.seq([392, 330, 262, 196, 131], 0.16, { type: 'triangle' }); },
+  slotStop() { sound.tone(1047, 0.05); sound.tone(1568, 0.08, { at: 0.05 }); },
+  depart() { sound.seq([659, 784, 988], 0.07); },
+};
+// 最初のタップで音を使えるようにする（iOS などは操作の中でしか音を出し始められない）
+window.addEventListener('pointerdown', () => sound.unlock(), { capture: true });
 
 /* ---------------------------------------------------------
    データの索引
@@ -516,9 +591,11 @@ function fitText(el, box = el.parentElement) {
     el.style.fontSize = `${base * scale}px`;
   }
 }
+// 画面下のメッセージ枠（.msg-box）の中は文字の大きさ固定（MSG_FONT）。縮めずに、収まらなければ折り返す
 function setMsg(sel, text) {
   const el = $(sel);
   el.textContent = text;
+  if (el.closest('.msg-box')) { el.style.fontSize = ''; return; }
   fitText(el);
 }
 /* 倒したモンスターを 名前・数・得点 で集計（結果画面の内訳に使う） */
@@ -594,7 +671,7 @@ screens.hero = {
       $('.hero-kana', card).textContent = HERO_KANA[no] || '';
       phase.on(card, 'click', () => this.choose(no, card));
     });
-    $$('.hero-head, .hero-foot').forEach((el) => fitText(el, el));
+    fitText($('.hero-head'), $('.hero-head'));
     heroHud('hero');
   },
   choose(no, card) {
@@ -673,6 +750,7 @@ screens.tavern = {
 
   stop(slot) {
     if (!slot.spinning) return;
+    SE.slotStop();
     slot.spinning = false;
     slot.el.classList.remove('spinning');
     slot.el.classList.add('stopped');
@@ -712,6 +790,7 @@ screens.tavern = {
     if (!this.slots.every((s) => !s.spinning)) return;
     state.party = [state.heroNo, ...this.slots.map((s) => s.no)]; // 重複はそのまま許可
     state.bonuses = matchBonuses(this.slots.map((s) => s.no));
+    SE.depart();
     analytics.event('roulette_confirm', { party: state.party.join('-'), bonus: state.bonuses.map((b) => b.name).join(',') });
     go('field');
   },
@@ -730,10 +809,12 @@ const FIELD = {
   PARTY_MARGIN: 2,
   BOX: 180,         // 宝箱の描画サイズ（絵の見える部分は約7割＝126。キャラ 150 より小さい）
   HIT_PAD: 36,
-  BOX_MIN: 2,
-  BOX_MAX: 3,
-  BOX_SPAWN_GAP: 0.4,
+  BOX_INTERVAL: 1.6,     // 宝箱が出る基本の間隔（秒）。実際は BOX_INTERVAL ÷（1 ＋ 運合計 ÷ BOX_LUCK_DIV）
+  BOX_LUCK_DIV: 50,      // 運が高いほど間隔が短くなり、宝箱が多く出る
+  BOX_MAX_ON_SCREEN: 7,  // 画面に同時に出ている宝箱の上限（重なりすぎないように）
   BOX_X_APART: 190,
+  SPEED_DIV: 50,         // スクロールの速さ ＝ SPEED ×（1 ＋ 速さ合計 ÷ SPEED_DIV）
+  MIMIC_BONUS_BOXES: 3,  // ミミックを倒すと、画面のまん中あたりに出る宝箱の数
   MIMIC_TAPS: 5,    // ミミック出現率は 運合計 から（RULE.MIMIC_PER_LUCK）
   MIMIC_SIZE: 190,
   EXIT_SPEED: 520,  // 移動の終わり：背景は止めたまま、勇者たちがこの速さで画面の外へ歩いて出る
@@ -780,7 +861,7 @@ screens.field = {
     Object.assign(state, {
       runLevelUps: 0, levelGain: 0, startLevel: state.heroLevel, heroExp: 0, kills: 0, maxCombo: 0, defeated: [],
       zakoDamage: 0, bossDamage: 0, bossName: '', bossCleared: false, bossTimeLeft: 0,
-      supers: [], zukanNew: 0, levelUpPlayer: false, playSec: 0,
+      supers: [], zukanNew: 0, levelUpPlayer: false, playSec: 0, damageMode: false,
     });
     refreshHud('field');
     $('#field-popups').innerHTML = '';
@@ -790,15 +871,21 @@ screens.field = {
     let scroll = 0;
     let elapsed = 0;
     let sinceSpawn = 0;
-    let boxTarget = FIELD.BOX_MIN;
     const boxes = [];
+    this.boxes = boxes;
+    const st0 = stats();
+    // 速さ合計でスクロールが速くなる（宝箱は取りにくくなるが、ザコ戦の敵が早く出る）
+    const speed = FIELD.SPEED * (1 + Math.max(0, st0.speed) / FIELD.SPEED_DIV);
+    // 運合計で宝箱の出る間隔が短くなる（＝宝箱が多く出る）
+    const boxInterval = FIELD.BOX_INTERVAL / (1 + Math.max(0, st0.luck) / FIELD.BOX_LUCK_DIV);
+    this.fieldSpeed = speed;
     this.mimic = null;
     this.exitY = 0;          // 終わりの歩き出し：隊列をどれだけ下へ進めたか
     let exiting = false;
     const rate = mimicRate();
 
     phase.on(canvas, 'pointerdown', (e) => {
-      if (exiting) return;
+      if (exiting || !e.isPrimary) return; // 2本目以降の指は無視
       const r = canvas.getBoundingClientRect();
       const x = (e.clientX - r.left) * FIELD.W / r.width;
       const y = (e.clientY - r.top) * FIELD.H / r.height;
@@ -833,21 +920,22 @@ screens.field = {
       }
       const moving = !this.mimic;
       if (moving) {
-        scroll += FIELD.SPEED * dt;
+        scroll += speed * dt;
         sinceSpawn += dt;
-        if (boxes.length < boxTarget && sinceSpawn >= FIELD.BOX_SPAWN_GAP && elapsed < FIELD_SECONDS - 1.5) {
+        if (boxes.length < FIELD.BOX_MAX_ON_SCREEN && sinceSpawn >= boxInterval && elapsed < FIELD_SECONDS - 1.5) {
           let x;
           let tries = 0;
+          // 下から出たばかりの宝箱と横に重ならない位置
+          const near = boxes.filter((b) => b.y > FIELD.H - FIELD.BOX * 2);
           do {
             x = 80 + Math.random() * (FIELD.W - 160);
             tries++;
-          } while (tries < 20 && boxes.some((b) => Math.abs(b.x - x) < FIELD.BOX_X_APART));
+          } while (tries < 20 && near.some((b) => Math.abs(b.x - x) < FIELD.BOX_X_APART));
           boxes.push({ x, y: FIELD.H + FIELD.BOX, mimic: Math.random() < rate });
           sinceSpawn = 0;
-          boxTarget = FIELD.BOX_MIN + rand(FIELD.BOX_MAX - FIELD.BOX_MIN + 1);
         }
         for (let i = boxes.length - 1; i >= 0; i--) {
-          boxes[i].y -= FIELD.SPEED * dt;
+          boxes[i].y -= speed * dt;
           if (boxes[i].y < -FIELD.BOX) boxes.splice(i, 1);
         }
       }
@@ -864,17 +952,26 @@ screens.field = {
   startMimic(box) {
     this.mimic = { x: box.x, y: Math.min(Math.max(box.y, FIELD.MIMIC_SIZE / 2), FIELD.H - FIELD.MIMIC_SIZE / 2), hp: FIELD.MIMIC_TAPS, hitT: 0 };
     setMsg('#field-msg', 'ミミックだった！\nタップして たおそう！');
+    SE.mimic();
   },
 
   hitMimic() {
     const m = this.mimic;
     m.hp -= 1;
     m.hitT = 0.12;
-    if (m.hp > 0) return;
+    if (m.hp > 0) { SE.mimicHit(); return; }
     this.mimic = null;
     recordDefeat('ミミック', SCORE.PER_KILL);
     setMsg('#field-msg', 'ミミックを やっつけた！\nぼうけんを つづけよう');
     this.showPopup(m.x, m.y, '<b>ミミックを やっつけた！</b>');
+    SE.levelup();
+    // ごほうび：画面のまん中あたり（隊列の左右）に宝箱が出る。ふつうの宝箱と同じく流れていく
+    const cy = FIELD.H / 2;
+    const spots = [[190, cy - 170], [890, cy], [190, cy + 170], [890, cy + 340], [190, cy + 510]];
+    for (let i = 0; i < FIELD.MIMIC_BONUS_BOXES; i++) {
+      const [x, y] = spots[i % spots.length];
+      this.boxes.push({ x, y, mimic: false });
+    }
   },
 
   draw(ctx, scroll, boxes) {
@@ -951,6 +1048,7 @@ screens.field = {
     const who = charaName(f.m.no);
     const eff = apMpText(before, after);
     setMsg('#field-msg', `${who}は ${item.name}${item.word || 'をみつけた'}！\n${eff}`);
+    SE.box();
     const pop = this.showPopup(box.x, box.y, '<span></span><br><b></b>');
     pop.firstChild.textContent = item.name;
     pop.lastChild.textContent = eff;
@@ -978,7 +1076,11 @@ const ZAKO_SECONDS = 15;
 const ZAKO_DARK_MS = 800;       // ザコ戦の終わりの暗転の長さ
 const ZAKO_ARENA_H = 957;        // 敵が動き回る範囲（1080×957。下は全体消滅ゲージの玉とメッセージ）
 const ZAKO_MAX_ON_SCREEN = 4;   // 画面に同時に出ている敵の数（最大）
-const ZAKO_REFILL_SEC = 0.35;   // 敵がいなくなってから次の敵が出るまでの秒数（倒したら次が出る）
+// 補充：制限時間のあいだ敵は無限に出る。枠が空いてから次の敵が出るまでの秒数 ＝ BASE ÷（1 ＋ 速さ合計 ÷ SPEED_DIV）
+const ZAKO_REFILL = { BASE: 0.8, SPEED_DIV: 50 };
+// ザコの HP は 開始Lv で増える：HP ×（1 ＋ 開始Lv ÷ HP_LEVEL_DIV）
+const ZAKO_HP_LEVEL_DIV = 20;
+const ZAKO_ROCK_MAX = 1;         // びっくり岩の仲間（上位種を含む）は画面に同時にこの数まで
 const ZAKO_SIZE = 220;
 // ヒット反応（一撃で倒せなかったとき）：白く光る＋揺れる＋少しノックバック。被弾画像がある敵はそのあいだ切り替える
 const ZAKO_HIT = {
@@ -996,7 +1098,28 @@ const ZAKO_LOOKS = [
   { name: 'フラスコンギャル', weight: 7,  imgs: ['enemy_pink.png'], moves: ['wander', 'up'], life: 4.0 },
   { name: 'びっくり岩',       weight: 14, imgs: ['teki_bom.png'], moves: ['down', 'up'], life: 4.0 },
   { name: 'カタブツ',         weight: 3,  imgs: ['enemy_big.png'], size: 300, moves: ['left', 'right'], life: 7.0 },
+  // 色違いの上位種（出現LV帯で出し分け）。rock：びっくり岩の仲間（同時に ZAKO_ROCK_MAX 体まで）
+  { name: 'フラスコンR',   weight: 20, imgs: ['enemy_flaskon_r.png'], moves: ['wander', 'left', 'right'], life: 5.0 },
+  { name: 'フラスコンSR',  weight: 20, imgs: ['enemy_flaskon_sr.png'], moves: ['wander', 'up', 'down'], life: 5.0 },
+  { name: 'フラスコンSSR', weight: 20, imgs: ['enemy_flaskon_ssr.png'], moves: ['wander', 'left', 'right'], life: 5.0 },
+  { name: 'びっくり岩R',   weight: 8,  imgs: ['enemy_rock_r.png'], moves: ['down', 'up'], life: 4.0, rock: true },
+  { name: 'びっくり岩SR',  weight: 8,  imgs: ['enemy_rock_sr.png'], moves: ['down', 'up'], life: 4.0, rock: true },
+  { name: 'びっくり岩SSR', weight: 8,  imgs: ['enemy_rock_ssr.png'], moves: ['down', 'up'], life: 4.0, rock: true },
 ];
+ZAKO_LOOKS.find((l) => l.name === 'びっくり岩').rock = true;
+// 上位種の数値（仮の案。パラメーター表から qq-data.js に同じ名前の敵が入ったら、そちらが優先される）
+//   フラスコンR／SR／SSR：出現Lv 20／40／60（R＝青緑、SR＝紫、SSR＝赤の色違い）
+//   びっくり岩R／SR／SSR：出現Lv 20／40／60、倒すとレベルが 5／10／20 さがる
+const ZAKO_VARIANT_DATA = {
+  'フラスコンR':   { appearLv: 20, levelup: 2,   hp: 15, defAttack: 30,  defMagic: 30,  defCritical: 1, speed: 2 },
+  'フラスコンSR':  { appearLv: 40, levelup: 3,   hp: 30, defAttack: 60,  defMagic: 60,  defCritical: 1, speed: 3 },
+  'フラスコンSSR': { appearLv: 60, levelup: 5,   hp: 60, defAttack: 120, defMagic: 120, defCritical: 1, speed: 4 },
+  'びっくり岩R':   { appearLv: 20, levelup: -5,  hp: 20, defAttack: 40,  defMagic: 20,  defCritical: 1, speed: null },
+  'びっくり岩SR':  { appearLv: 40, levelup: -10, hp: 40, defAttack: 80,  defMagic: 40,  defCritical: 1, speed: null },
+  'びっくり岩SSR': { appearLv: 60, levelup: -20, hp: 80, defAttack: 160, defMagic: 80,  defCritical: 1, speed: null },
+};
+// ザコの数値：qq-data.js にあればそれを、無ければ上の案を使う
+const zakoData = (name) => enemyByName.get(name) || (ZAKO_VARIANT_DATA[name] ? { name, ...ZAKO_VARIANT_DATA[name] } : null);
 const METAL_ESCAPE_SEC = 2.0;   // メタルはこの秒数で逃げる（滞在時間は短いまま）
 const METAL_LOOK = { name: 'メタルフラスコン', imgs: ['teki_metal.png', 'enemy_metal.png'], metal: true, moves: ['wander'], life: METAL_ESCAPE_SEC };
 const METAL_RATE = 0.03;        // 敵が出るたびにメタルになる確率
@@ -1027,9 +1150,10 @@ screens.zako = {
     this.over = false;
     this.combo = 0;
     const st = stats();
-    this.total = clamp(Math.round(RULE.ZAKO_COUNT_BASE + st.speed * RULE.ZAKO_COUNT_PER_SPEED), 1, RULE.ZAKO_COUNT_MAX);
+    // 補充の間隔：速さ合計が高いほど次の敵が早く出る（敵の数は時間内なら無限）
+    this.refillSec = ZAKO_REFILL.BASE / (1 + Math.max(0, st.speed) / ZAKO_REFILL.SPEED_DIV);
     this.spawned = 0;
-    this.freeT = Array.from({ length: ZAKO_MAX_ON_SCREEN }, () => ZAKO_REFILL_SEC); // 空いた枠ごとの経過秒数
+    this.freeT = Array.from({ length: ZAKO_MAX_ON_SCREEN }, () => this.refillSec); // 空いた枠ごとの経過秒数（最初はすぐ出る）
     state.kills = 0;
     state.zakoDamage = 0;
     state.maxCombo = 0;
@@ -1065,13 +1189,18 @@ screens.zako = {
       });
     };
     let lastPt = null;
+    // タッチは最初の1本の指だけ有効（2本指で軌跡が結ばれる「レーザー」裏技の対策）。2本目以降の指は無視する
+    let activeId = null;
     phase.on(arena, 'pointerdown', (e) => {
+      if (activeId !== null || !e.isPrimary) return;
+      activeId = e.pointerId;
       this.stroke = new Map(); // 当たった敵 → 最後に当たった時刻
       lastPt = { x: e.clientX, y: e.clientY };
       this.trail.push({ ...toArena(e), t: 0, start: true });
       hitAt(e.clientX, e.clientY);
     });
     phase.on(arena, 'pointermove', (e) => {
+      if (e.pointerId !== activeId) return;
       if (!this.stroke || !(e.buttons || e.pointerType === 'touch')) return;
       // 速いスワイプでも敵を飛ばさないよう、前の点からの間を細かくたどる
       const dx = e.clientX - lastPt.x;
@@ -1081,20 +1210,24 @@ screens.zako = {
       lastPt = { x: e.clientX, y: e.clientY };
       this.trail.push({ ...toArena(e), t: 0 });
     });
-    const end = () => { this.stroke = null; };
+    const end = (e) => {
+      if (e.pointerId !== activeId) return;
+      activeId = null;
+      this.stroke = null;
+    };
     phase.on(arena, 'pointerup', end);
     phase.on(arena, 'pointercancel', end);
+    phase.on(window, 'pointerup', end); // 枠の外で指を離したとき
     phase.on($('#btn-nuke'), 'click', () => this.nuke());
 
     let elapsed = 0;
     phase.loop((dt) => {
       elapsed += dt;
-      // 出現：画面には最大 ZAKO_MAX_ON_SCREEN 体。倒したり消えたりして枠が空いたら、少し待って次の敵が出る
-      // （出てくる総数は 速さ で決まる this.total まで）
+      // 出現：画面には最大 ZAKO_MAX_ON_SCREEN 体。倒したり消えたりして枠が空いたら、refillSec 待って次の敵が出る（時間内は無限）
       this.enemies.forEach((en, i) => {
         if (en) { this.freeT[i] = 0; return; }
         this.freeT[i] += dt;
-        if (this.freeT[i] >= ZAKO_REFILL_SEC && this.spawned < this.total && elapsed < ZAKO_SECONDS - 0.5) this.spawn(i);
+        if (this.freeT[i] >= this.refillSec && elapsed < ZAKO_SECONDS - 0.5) this.spawn(i);
       });
       // 動き・滞在時間（倒せなかった敵は消える。メタルは「にげだした」）
       this.enemies.forEach((en, i) => {
@@ -1142,17 +1275,19 @@ screens.zako = {
   },
 
   // 出てくる敵：データの appearLv（出現LV）が ランの開始Lv（クリア回数+1）以下のものだけ。道中のレベルでは変わらない
+  // びっくり岩の仲間は画面に ZAKO_ROCK_MAX 体まで
   pickLook() {
-    const canAppear = (l) => enemyByName.has(l.name) && appearLv(enemyByName.get(l.name)) <= state.startLevel;
+    const canAppear = (l) => zakoData(l.name) && appearLv(zakoData(l.name)) <= state.startLevel;
     if (Math.random() < METAL_RATE && canAppear(METAL_LOOK)) return METAL_LOOK;
-    let looks = ZAKO_LOOKS.filter(canAppear);
-    if (!looks.length) looks = ZAKO_LOOKS.filter((l) => enemyByName.has(l.name));
+    const rocks = this.enemies.filter((en) => en && !en.dead && en.rock).length;
+    let looks = ZAKO_LOOKS.filter((l) => canAppear(l) && !(l.rock && rocks >= ZAKO_ROCK_MAX));
+    if (!looks.length) looks = ZAKO_LOOKS.filter((l) => zakoData(l.name) && !l.rock);
     return pickWeighted(looks, (l) => l.weight);
   },
 
   spawn(i) {
     const look = this.pickLook();
-    const data = enemyByName.get(look.name);
+    const data = zakoData(look.name);
     const size = look.size || ZAKO_SIZE;
     const half = size / 2;
     const W = 1080;
@@ -1190,8 +1325,8 @@ screens.zako = {
     this.arena.appendChild(el);
     const enemy = {
       data, el, x, y, size, slot: i, move, vx, vy,
-      hp: num(data.hp), hits: 0, dead: false,
-      metal: !!look.metal, life: look.life,
+      hp: Math.round(num(data.hp) * (1 + state.startLevel / ZAKO_HP_LEVEL_DIV)), hits: 0, dead: false, // HP は開始Lvで増える
+      metal: !!look.metal, rock: !!look.rock, life: look.life,
       imgUrl: enemyUrl(file),
       hitUrl: look.hitImgs?.[file] ? enemyUrl(look.hitImgs[file]) : null,
     };
@@ -1243,7 +1378,13 @@ screens.zako = {
     const ay = clientY - r.top;
     if (enemy.hp > 0) this.hitReaction(enemy, ax, (ay / r.height) * ZAKO_ARENA_H);
     floatText(this.arena, ax, ay, dmg ? String(dmg) : 'きかない！', crit ? 'crit' : '');
-    if (crit) floatText(this.arena, ax, ay - r.height * 0.05, 'かいしん！', 'crit-label');
+    if (crit) {
+      floatText(this.arena, ax, ay - r.height * 0.07, 'かいしん！', 'crit-label');
+      playOnce($('#screen-zako'), 'screen-shake'); // 会心で画面がゆれる
+      SE.crit();
+    } else {
+      SE.hit();
+    }
     // 全体消滅ゲージ：1回の攻撃ごとに 会心合計 × NUKE_PER_CRIT を加算
     this.gauge = Math.min(RULE.NUKE_MAX, this.gauge + Math.max(0, st.critical) * RULE.NUKE_PER_CRIT);
     this.updateGauge();
@@ -1301,8 +1442,10 @@ screens.zako = {
     const moved = gainHeroExp(pts);
     const r = this.arena.getBoundingClientRect();
     const ty = (enemy.y / ZAKO_ARENA_H) * r.height - 30;
-    if (pts) floatText(this.arena, enemy.x, ty, `EXP ${pts > 0 ? '+' : ''}${pts}`, pts > 0 ? 'exp' : 'down');
-    if (enemy.metal) showBanner('#zako-event', `${enemy.data.name}を たおした！<small>けいけんち +${pts}${moved ? `　レベル +${moved}` : ''}</small>`);
+    if (pts) floatText(this.arena, enemy.x, ty, `LV ${pts > 0 ? '+' : ''}${pts}`, pts > 0 ? 'exp' : 'down');
+    if (moved > 0) SE.levelup();
+    else if (pts < 0) SE.leveldown();
+    if (enemy.metal) showBanner('#zako-event', `${enemy.data.name}を たおした！<small>レベル +${moved}</small>`);
     else if (moved < 0) showBanner('#zako-event', `じばくした！<small>レベルが ${-moved} さがった…</small>`);
     else if (pts < 0) showBanner('#zako-event', `じばくした！<small>けいけんちが ${-pts} へった…</small>`);
     else if (moved > 0) showBanner('#zako-event', `レベルアップ！<small>Lv ${state.heroLevel}　こうげき・まほう +${moved}</small>`);
@@ -1338,6 +1481,7 @@ screens.zako = {
     playOnce($('#zako-flash'), 'on');
     playOnce($('#screen-zako'), 'screen-shake');
     showBanner('#zako-banner', 'ドカーン！');
+    SE.nuke();
     this.enemies.filter((en) => en && !en.dead).forEach((en) => {
       state.zakoDamage += Math.max(0, en.hp);
       this.kill(en, true);
@@ -1453,6 +1597,9 @@ const BOSS_REVEAL_DELAY_MS = 150; // 暗転が明けはじめるまで
 const BOSS_APPEAR_MSG_MS = 900;   // 「あらわれた！」の窓を出すまで
 const BOSS_CAMERA_WAIT_MS = 8000;
 const BOSS_HIT_MS = 90;
+// 最大ダメージモード：開始Lvがこの値（カンスト）に届いたら、魔王は倒れず、1回のゲームで魔王に与えた総ダメージを競う
+const DAMAGE_MODE_LEVEL = 99;
+const isDamageMode = () => state.startLevel >= DAMAGE_MODE_LEVEL;
 const BOSS_HINT_MAX_LEVEL = 10;   // 開始Lvがこの値以下のあいだ、魔王戦で玉の左に弱点（◎）、右に耐性（×）を色と属性のアイコンで出す
 // 弱点・耐性の表示：データの色名 → アイコン（色の丸に属性の絵）と「色（属性）」の名前
 function setElemHint(sel, jp, show) {
@@ -1479,7 +1626,10 @@ const bossHitUrl = (family) => enemyUrl(`boss${family}_hit.png`); // 被弾画�
 // 画像がまだ無い系統は、ほかの系統の同じ段階の絵で代用する（素材が来たら自動で本物に切り替わる）
 const BOSS_IMG_FALLBACK = { 3: 2, 4: 1 };
 const BOSS_DEFEAT_MS = 3400;    // 時間切れ（全滅）演出の長さ
-const SUPER_TAPS_TO_FULL = 25;
+// ひかりの玉のゲージ：最大 SUPER_GAUGE_MAX ポイント。連打1回で SUPER_PER_TAP ポイント（25回で満タン）。
+// 魔王戦の開始時に 魔法合計（MP）をそのまま初期ポイントとして入れる（上限は最大値）。発射したら0に戻り、2発目からは連打だけ。発射回数の上限なし
+const SUPER_GAUGE_MAX = 100;
+const SUPER_PER_TAP = 4;
 const SUPER_SHOW_MS = 1600;
 const SUPER_HIT_AT = 0.6;          // 大魔法の演出のうち、ダメージが入る時点（SUPER_SHOW_MS に対する割合）
 const SUPER_AFTER_HIT_MS = 1300;   // ダメージが入ってから、ダメージ数字の演出が終わるまで（このあと制限時間が動き出す）
@@ -1553,8 +1703,10 @@ screens.boss = {
     const { fam, form } = bossForLevel(state.startLevel); // 出る魔王はランの開始Lv（クリア回数+1）で決まる。道中のレベルでは変わらない
     this.form = form;
     this.data = form.data;
-    this.maxHp = num(form.data.hp);
+    this.endless = isDamageMode(); // 最大ダメージモード：HP は無限（倒れない）
+    this.maxHp = this.endless ? Infinity : num(form.data.hp);
     this.hp = this.maxHp;
+    state.damageMode = this.endless;
     this.imgUrl = enemyUrl(`${form.data.move}.png`);
     this.imgFilter = '';
     this.hitUrl = bossHitUrl(fam.family);
@@ -1562,7 +1714,7 @@ screens.boss = {
     this.running = false;
     this.superBusy = false;
     this.done = false;
-    this.superGauge = 0;
+    this.superGauge = Math.min(SUPER_GAUGE_MAX, Math.max(0, stats().magic)); // 初期ポイント ＝ 魔法合計
     this.comboBonus = state.maxCombo * RULE.COMBO_MAGIC_BONUS;
     this.camera = null;
     state.bossDamage = 0;
@@ -1586,7 +1738,7 @@ screens.boss = {
     appear.classList.remove('on');
     appear.textContent = `まおう${form.data.name}が あらわれた！`;
     fitText(appear, appear);
-    phase.later(BOSS_APPEAR_MSG_MS, () => appear.classList.add('on'));
+    phase.later(BOSS_APPEAR_MSG_MS, () => { appear.classList.add('on'); SE.bossAppear(); });
     const img = $('#boss-img');
     img.className = 'appear';
     img.style.filter = '';
@@ -1623,7 +1775,7 @@ screens.boss = {
     orb.classList.remove('full', 'no-camera');
     this.updateSuperGauge();
 
-    phase.on($('#boss-window'), 'pointerdown', (e) => this.attack(e));
+    phase.on($('#boss-window'), 'pointerdown', (e) => { if (e.isPrimary) this.attack(e); }); // 2本目以降の指は無視
     phase.on(orb, 'click', () => this.fireSuper());
 
     const cameraReady = this.startCamera();
@@ -1686,7 +1838,7 @@ screens.boss = {
     const r = $('#screen-boss').getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * 1080;
     const y = e.clientY - r.top;
-    this.superGauge = Math.min(1, this.superGauge + 1 / SUPER_TAPS_TO_FULL);
+    this.superGauge = Math.min(SUPER_GAUGE_MAX, this.superGauge + SUPER_PER_TAP);
     this.updateSuperGauge();
     if (def.immune) {
       floatText($('#boss-popups'), x, y, 'きかない！', 'nohit');
@@ -1697,12 +1849,18 @@ screens.boss = {
     let dmg = def.nearlyImmune ? 1 : Math.max(1, stats().attack - def.value);
     if (crit) dmg *= RULE.CRIT_MULT;
     floatText($('#boss-popups'), x, y, String(dmg), crit ? 'crit' : '');
-    if (crit) floatText($('#boss-popups'), x, y - r.height * 0.04, 'かいしん！', 'crit-label');
+    if (crit) {
+      floatText($('#boss-popups'), x, y - r.height * 0.05, 'かいしん！', 'crit-label');
+      playOnce($('#screen-boss'), 'screen-shake'); // 会心で画面がゆれる
+      SE.crit();
+    } else {
+      SE.hit();
+    }
     this.damage(dmg);
   },
 
   damage(dmg, weak = false) {
-    const dealt = Math.min(dmg, this.hp);
+    const dealt = this.endless ? dmg : Math.min(dmg, this.hp);
     this.hp -= dealt;
     state.bossDamage += dealt;
     this.updateHp();
@@ -1717,7 +1875,7 @@ screens.boss = {
       clearTimeout(this.hitTimer);
       this.hitTimer = setTimeout(() => img.classList.remove('hitflash'), BOSS_HIT_MS);
     }
-    if (this.hp <= 0) {
+    if (!this.endless && this.hp <= 0) {
       state.weakFinish = weak; // 弱点の大魔法でとどめ → スコアに大きく加点
       this.finish(true);
     }
@@ -1726,24 +1884,23 @@ screens.boss = {
   // 大魔法：ダメージ ＝（魔法合計 × 属性倍率）− 魔王の魔法守備（最低0）。倍率は 弱点10／普通5／耐性2
   magicDamage(colorKey) {
     const def = readDef(this.data.defMagic);
-    let mult = RULE.MAGIC_MULT_NORMAL;
+    // mult：勇者Lv に掛ける係数（表示の「×○」にも使う）
+    let mult = RULE.MAGIC_NORMAL_PER_LEVEL;
     let tag = 'normal';
-    if (colorKey && colorKeys(this.data.weakness).includes(colorKey)) { mult = RULE.MAGIC_MULT_WEAK; tag = 'weak'; }
-    else if (colorKey && colorKeys(this.data.resistance).includes(colorKey)) { mult = RULE.MAGIC_MULT_RESIST; tag = 'resist'; }
+    if (colorKey && colorKeys(this.data.weakness).includes(colorKey)) { mult = RULE.MAGIC_WEAK_PER_LEVEL; tag = 'weak'; }
+    else if (colorKey && colorKeys(this.data.resistance).includes(colorKey)) { mult = RULE.MAGIC_RESIST_PER_LEVEL; tag = 'resist'; }
     const combo = this.comboBonus;
     this.comboBonus = 0; // コンボ加算は最初の1発だけ
     if (def.immune) return { dmg: 0, mult, tag, combo: 0 };
-    // 魔法守備「ほぼ無効」（オニキング）：弱点のときだけ下の 勇者Lv × MAGIC_WEAK_PER_LEVEL が効く。弱点以外は 1
+    // 魔法守備「ほぼ無効」（オニキング）：弱点のときだけ 勇者Lv × MAGIC_WEAK_PER_LEVEL が効く。弱点以外は 1
     if (def.nearlyImmune && tag !== 'weak') return { dmg: RULE.MAGIC_NEARLY_IMMUNE_DAMAGE, mult, tag: 'nearly', combo: 0 };
-    let dmg = Math.max(0, stats().magic * mult - def.value);
-    // 弱点を突いたら 勇者Lv × MAGIC_WEAK_PER_LEVEL を基準にする（レベルを上げ切れば一撃、足りなければ残る）
-    if (tag === 'weak') dmg = Math.max(dmg, state.heroLevel * RULE.MAGIC_WEAK_PER_LEVEL);
+    const dmg = state.heroLevel * mult;
     return { dmg: dmg + combo, mult, tag, combo };
   },
 
   // 玉をタップ：3秒カウントダウン（制限時間は止まる）→ 0 の瞬間の映像で色を判定して大魔法
   fireSuper() {
-    if (!this.running || this.done || this.superBusy || this.superGauge < 1) return;
+    if (!this.running || this.done || this.superBusy || this.superGauge < SUPER_GAUGE_MAX) return;
     this.superBusy = true;
     $('.boss-count').classList.add('paused'); // 制限時間が止まっていることを見せる
     this.superGauge = 0;
@@ -1752,6 +1909,7 @@ screens.boss = {
     setMsg('#boss-msg', 'ひかりの玉に いろを うつして ねらえ！');
     for (let n = SUPER_COUNTDOWN_SEC; n >= 1; n--) {
       phase.later((SUPER_COUNTDOWN_SEC - n) * 1000, () => {
+        SE.orbTick();
         cd.textContent = String(n);
         playOnce(cd, 'on');
       });
@@ -1781,6 +1939,7 @@ screens.boss = {
     banner.innerHTML = `<div class="el-box"><div class="el-name">${info.element}</div><div class="el-move">${info.move}！</div></div>`;
     $('#screen-boss').appendChild(banner);
     playOnce($('#boss-flash'), 'on');
+    SE.superCast();
     setMsg('#boss-msg', info.color ? `${info.color}の ひかり！\n${info.move}！` : `${info.move}！`);
 
     const verdict = {
@@ -1830,6 +1989,21 @@ screens.boss = {
     });
     this.stopCamera();
     const img = $('#boss-img');
+    if (this.endless) {
+      // 最大ダメージモードの終わり：時間切れで総ダメージを確定。仲間はずかんに登録する
+      const zukan = readZukan();
+      const before = zukan.size;
+      state.party.forEach((no) => zukan.add(no));
+      state.zukanNew = zukan.size - before;
+      localStorage.setItem(LS_ZUKAN, JSON.stringify(Array.from(zukan).sort((a, b) => a - b)));
+      $('#orb').classList.remove('full');
+      $('#boss-appear').classList.remove('on');
+      showBanner('#boss-banner', `じかんぎれ！<small>そうダメージ ${state.bossDamage.toLocaleString()}</small>`);
+      setMsg('#boss-msg', `${this.data.name}に ${state.bossDamage.toLocaleString()} の ダメージを あたえた！`);
+      SE.clear();
+      phase.later(2400, () => go('result'));
+      return;
+    }
     if (cleared) {
       // クリア回数 +1（次のランは Lv クリア回数+1 から）／仲間をずかんに登録
       state.playerLevel = Math.min(RULE.LEVEL_MAX, state.playerLevel + 1);
@@ -1843,6 +2017,7 @@ screens.boss = {
 
       img.src = this.imgUrl;
       img.classList.add('defeated');
+      SE.clear();
       showBanner('#boss-banner', `${this.data.name}を たおした！`);
       $('#boss-appear').classList.remove('on');
       recordDefeat(this.data.name, SCORE.CLEAR_BONUS);
@@ -1860,6 +2035,7 @@ screens.boss = {
         playOnce($('#screen-boss'), 'screen-shake');
       });
       phase.later(1500, () => {
+        SE.wipe();
         $('#boss-wipe').classList.add('on');
         setMsg('#boss-msg', 'ゆうしゃたちは ぜんめつした…');
       });
@@ -1868,6 +2044,12 @@ screens.boss = {
   },
 
   updateHp() {
+    if (this.endless) {
+      // 最大ダメージモード：HP は ∞。バーは減らさず、与えた総ダメージを出す
+      $('#boss-hp-lost').style.width = '0%';
+      $('#boss-hp-text').textContent = `∞　そうダメージ ${state.bossDamage.toLocaleString()}`;
+      return;
+    }
     $('#boss-hp-lost').style.width = `${(1 - this.hp / this.maxHp) * 100}%`;
     $('#boss-hp-text').textContent = `${Math.max(0, Math.ceil(this.hp))} / ${this.maxHp}`;
   },
@@ -1877,8 +2059,8 @@ screens.boss = {
   },
   updateSuperGauge() {
     const orb = $('#orb');
-    orb.style.setProperty('--gauge', this.superGauge);
-    orb.classList.toggle('full', this.superGauge >= 1);
+    orb.style.setProperty('--gauge', this.superGauge / SUPER_GAUGE_MAX);
+    orb.classList.toggle('full', this.superGauge >= SUPER_GAUGE_MAX);
   },
 };
 
@@ -1915,8 +2097,10 @@ const SHARE = {
   X_URL: 'https://twitter.com/intent/tweet',
 };
 // 投稿文：「1分で終わる昭和の王道RPG風ゲーム「クイッククエスト」のスコア　XXXX　！（ハイスコアXXXXX）　クリアしたパーティー（4名）　URL」
-function shareText(score, best, party) {
-  return `1分で終わる昭和の王道RPG風ゲーム「クイッククエスト」のスコア　${score.toLocaleString()}　！（ハイスコア${best.toLocaleString()}）　クリアしたパーティー（${party.map(charaName).join('・')}）　${SHARE.GAME_URL}`;
+// 最大ダメージモードでは、スコアのあとに「まおうへの そうダメージ　XXXX（じこベストXXXX）」を入れる
+function shareText(score, best, party, damage = null, bestDamage = null) {
+  const dmg = damage !== null ? `まおうへの そうダメージ　${damage.toLocaleString()}（じこベスト${(bestDamage ?? damage).toLocaleString()}）　` : '';
+  return `1分で終わる昭和の王道RPG風ゲーム「クイッククエスト」のスコア　${score.toLocaleString()}　！（ハイスコア${best.toLocaleString()}）　${dmg}クリアしたパーティー（${party.map(charaName).join('・')}）　${SHARE.GAME_URL}`;
 }
 
 // ---- GA4 ----（本IDが来たら、ここだけ差し替える）
@@ -1961,7 +2145,8 @@ screens.result = {
   enter() {
     const head = $('#result-head');
     head.className = `fc-window result-head ${state.bossCleared ? 'clear' : 'fail'}`;
-    head.textContent = state.bossCleared ? `${state.bossName}を たおした！` : `${state.bossName}に やられた…`;
+    head.textContent = state.damageMode ? `${state.bossName}に ${state.bossDamage.toLocaleString()} ダメージ！`
+      : state.bossCleared ? `${state.bossName}を たおした！` : `${state.bossName}に やられた…`;
     fitText(head, head);
 
     const party = $('#result-party');
@@ -2025,13 +2210,20 @@ screens.result = {
     $('.result-scroll').scrollTop = 0;
 
     const lines = [];
+    // 最大ダメージモード：魔王への総ダメージと自己ベスト
+    this.damage = state.damageMode ? state.bossDamage : null;
+    if (state.damageMode) {
+      const bestDmg = parseInt(localStorage.getItem(LS_BEST_DAMAGE), 10) || 0;
+      if (state.bossDamage > bestDmg) localStorage.setItem(LS_BEST_DAMAGE, String(state.bossDamage));
+      this.bestDamage = Math.max(bestDmg, state.bossDamage);
+      lines.push(`そうダメージ ${state.bossDamage.toLocaleString()}\n（${state.bossDamage > bestDmg ? 'じこベスト こうしん！' : `じこベスト ${this.bestDamage.toLocaleString()}`}）`);
+    }
     const g = state.levelGain;
     lines.push(`ゆうしゃLv ${state.startLevel} → ${state.heroLevel}（${g >= 0 ? '+' : ''}${g}）`);
     if (state.levelUpPlayer) lines.push(`クリア ${clearCount()}かい！`);
     if (state.zukanNew) lines.push(`ずかんに ${state.zukanNew}人 とうろく！`);
-    lines.push(`つぎは ゆうしゃLv${state.playerLevel} から スタート`);
+    if (!state.damageMode) lines.push(`つぎは ゆうしゃLv${state.playerLevel} から スタート`); // 最大ダメージモードは ずっと Lv99
     $('#result-level').textContent = lines.join('\n');
-    fitText($('#result-level'), $('#result-level'));
     refreshHud('result');
 
     this.total = total;
@@ -2043,7 +2235,7 @@ screens.result = {
   // SNSへ公開：テキストだけ（URL は文の最後に入っている）。Web Share API が使えればそれで、
   // 無ければ文をクリップボードにコピーしてから X の投稿画面を開く
   share() {
-    const text = shareText(this.total, this.best, state.party);
+    const text = shareText(this.total, this.best, state.party, this.damage, this.bestDamage);
     this.lastShareText = text;
     analytics.event('share', { cleared: state.bossCleared, score: this.total });
     if (navigator.share) {
@@ -2176,6 +2368,19 @@ async function boot() {
     go('hero');
   });
   zukanBtn.addEventListener('click', () => go('zukan'));
+  // 効果音の ON/OFF
+  const soundBtn = $('#btn-sound');
+  const showSound = () => {
+    soundBtn.textContent = sound.on ? 'おと：ON' : 'おと：OFF';
+    soundBtn.classList.toggle('off', !sound.on);
+  };
+  showSound();
+  soundBtn.addEventListener('click', () => {
+    sound.unlock();
+    sound.setOn(!sound.on);
+    showSound();
+    SE.box();
+  });
 }
 
 boot();
