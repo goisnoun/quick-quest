@@ -42,20 +42,35 @@ const IMG = {
 };
 
 /* 移動フェーズの背景ステージ（ドラクエ式：野原 → 洞窟 → 城内）。
+   ファイル名は段階ごとの連番：assets/img/field1.png, field2.png …／cave1.png …／castle1.png …
+   起動時に 1 番から順に読み込みを試し、置いてある分を自動で候補に入れる（番号の抜けは FIELD_MAX_GAP まで許す）。
    ランの開始Lv（クリア回数+1）が minLevel 以上のステージがすべて候補になり、候補の絵からランダムに1枚選ぶ。
-   読み込めない絵（まだ素材が無いもの）は候補から外す。しきい値は下の定数で調整する */
+   しきい値は下の定数で調整する */
 const FIELD_CAVE_LEVEL = 20;    // 洞窟が候補に加わる開始Lv
 const FIELD_CASTLE_LEVEL = 40;  // 城内が候補に加わる開始Lv
+const FIELD_MAX_FILES = 30;     // 1段階あたり探す番号の上限
+const FIELD_MAX_GAP = 2;        // 番号がこの数だけ続けて無ければ、そこで探すのをやめる
 const FIELD_STAGES = [
-  { name: '野原', minLevel: 1, imgs: ['assets/img/field2.png'] },
-  { name: '洞窟', minLevel: FIELD_CAVE_LEVEL, imgs: ['assets/img/field3.png'] },
-  { name: '城内', minLevel: FIELD_CASTLE_LEVEL, imgs: ['assets/img/adventure1.png'] },
+  { name: '野原', prefix: 'field', minLevel: 1, imgs: [] },
+  { name: '洞窟', prefix: 'cave', minLevel: FIELD_CAVE_LEVEL, imgs: [] },
+  { name: '城内', prefix: 'castle', minLevel: FIELD_CASTLE_LEVEL, imgs: [] },
 ];
-// ※ field1.png は城内（adventure1.png）と同じ絵なので候補に入れていない
-const allFieldBgs = () => FIELD_STAGES.flatMap((st) => st.imgs).map(asset);
+const fieldBgPath = (prefix, n) => `assets/img/${prefix}${n}.png`;
+// 置いてある背景を探して imgs に入れる（読み込めた絵は cachedImage に入るので、そのまま使える）
+async function discoverFieldBgs() {
+  await Promise.all(FIELD_STAGES.map(async (st) => {
+    let miss = 0;
+    for (let n = 1; n <= FIELD_MAX_FILES && miss < FIELD_MAX_GAP; n += 1) {
+      const url = asset(fieldBgPath(st.prefix, n));
+      const img = await loadImage(url);
+      if (img?.naturalWidth) { st.imgs.push(url); miss = 0; } else { miss += 1; }
+    }
+  }));
+}
+const allFieldBgs = () => FIELD_STAGES.flatMap((st) => st.imgs);
 function fieldBgPool(startLevel) {
   const ok = (url) => cachedImage(url)?.naturalWidth;
-  const pool = FIELD_STAGES.filter((st) => st.minLevel <= startLevel).flatMap((st) => st.imgs).map(asset).filter(ok);
+  const pool = FIELD_STAGES.filter((st) => st.minLevel <= startLevel).flatMap((st) => st.imgs).filter(ok);
   if (pool.length) return pool;
   // その帯の絵がまだ無いときは、読み込めた絵のどれかで代用する
   return allFieldBgs().filter(ok);
@@ -76,7 +91,7 @@ const RULE = {
   UNLOCK_INCLUSIVE: true,
   LEVEL_MIN: 1,
   LEVEL_MAX: 99,
-  // 道中のレベルアップ 1 あたりの上昇（そのラン中のみ）
+  // 道中のレベルアップ 1 あたりの上昇（そのラン中のみ・勇者だけ。仲間のパラメーターは増えない）
   LEVELUP_ATTACK: 1,
   LEVELUP_MAGIC: 1,
   // 周回：ランは Lv（クリア回数+1）から始まり、勇者の AP・MP の基礎値は スタートLv × この値
@@ -89,7 +104,8 @@ const RULE = {
   NUKE_MAX: 1000,         // 全体消滅ゲージの満タン値
   NUKE_PER_CRIT: 10,      // 1回の攻撃ごとに 会心合計 × この値 をゲージに加算
   // 経験値：敵の levelup を経験値として足し、この点数ごとに勇者レベル +1（端数は持ち越し）
-  EXP_PER_LEVEL: 10,
+  // 1 ＝ 1ポイントで1レベル。レベルアップで上がるのは勇者の こうげき・まほう だけ（仲間は上がらない）
+  EXP_PER_LEVEL: 1,
   // 速さ → ザコ戦で出てくる総数
   ZAKO_COUNT_BASE: 14,
   ZAKO_COUNT_PER_SPEED: 1,
@@ -101,7 +117,7 @@ const RULE = {
   MAGIC_MULT_WEAK: 10,
   MAGIC_MULT_NORMAL: 5,
   MAGIC_MULT_RESIST: 2,
-  MAGIC_WEAK_PER_LEVEL: 1000,    // 弱点の大魔法のダメージ ＝ 勇者Lv × この値（ふつうの計算のほうが大きければそちら）
+  MAGIC_WEAK_PER_LEVEL: 100,     // 弱点の大魔法のダメージ ＝ 勇者Lv × この値（ふつうの計算のほうが大きければそちら）
   MAGIC_NEARLY_IMMUNE_DAMAGE: 1, // 魔法守備「ほぼ無効」のときの大魔法ダメージ
   COMBO_MAGIC_BONUS: 2,          // ザコ戦の最大コンボ × この値 を、魔王戦の最初の大魔法に加算
 };
@@ -730,7 +746,7 @@ screens.field = {
     ctx.imageSmoothingEnabled = false;
 
     const bgs = fieldBgPool(state.heroLevel); // フィールドに入る時点の勇者Lv ＝ ランの開始Lv
-    this.bgUrl = bgs.length ? pick(bgs) : asset(FIELD_STAGES[FIELD_STAGES.length - 1].imgs[0]);
+    this.bgUrl = bgs.length ? pick(bgs) : asset(fieldBgPath('field', 1));
     $('#screen-field').style.backgroundImage = `url("${this.bgUrl}")`;
 
     this.partyY = this.layoutParty(state.party.map(() => ({ top: 0, bottom: 1 })));
@@ -956,7 +972,7 @@ const ZAKO_LOOKS = [
 ];
 const METAL_ESCAPE_SEC = 2.0;   // メタルはこの秒数で逃げる（滞在時間は短いまま）
 const METAL_LOOK = { name: 'メタルフラスコン', imgs: ['teki_metal.png', 'enemy_metal.png'], metal: true, moves: ['wander'], life: METAL_ESCAPE_SEC };
-const METAL_RATE = 0.05;        // 敵が出るたびにメタルになる確率
+const METAL_RATE = 0.03;        // 敵が出るたびにメタルになる確率
 // 動く速さ（1080基準／秒）＝ BASE ＋ データの速さ（speed）× PER_SPEED。速さ null の敵は BASE。メタル（速さ10）は素早い
 const ZAKO_MOVE = {
   BASE: 90,
@@ -1214,9 +1230,9 @@ screens.zako = {
     setTimeout(() => enemy.el.remove(), 450);
     this.enemies[enemy.slot] = null;
     state.kills += 1;
-    recordDefeat(enemy.data.name, SCORE.PER_KILL);
+    recordDefeat(enemy.data.name, enemy.metal ? SCORE.METAL_KILL : SCORE.PER_KILL);
     if (!byNuke) this.setCombo(enemy.hits === 1 ? this.combo + 1 : 0); // 一撃で倒し続けるとコンボ
-    // 倒した敵の levelup を経験値として加算（10点で1レベル。マイナスは経験値から引く）
+    // 倒した敵の levelup を経験値として加算（EXP_PER_LEVEL 点で1レベル。マイナスは経験値から引く）
     const pts = num(enemy.data.levelup);
     const moved = gainHeroExp(pts);
     const r = this.arena.getBoundingClientRect();
@@ -1274,6 +1290,7 @@ screens.zako = {
     $('#zako-kills').textContent = state.kills;
     $('#zako-lvup').textContent = `${state.levelGain >= 0 ? '+' : ''}${state.levelGain}`;
     $('#zako-exp').textContent = `${state.heroExp}/${RULE.EXP_PER_LEVEL}`;
+    $('#zako-exp-wrap').hidden = RULE.EXP_PER_LEVEL <= 1; // 1ポイント＝1レベルのときは端数が無いので出さない
     $('#zako-combo-now').textContent = this.combo || 0;
     $('#zako-combo-max').textContent = state.maxCombo;
   },
@@ -1438,7 +1455,7 @@ function buildBossFamilies() {
 
 screens.boss = {
   enter() {
-    const { fam, form } = bossForLevel(state.heroLevel);
+    const { fam, form } = bossForLevel(state.startLevel); // 出る魔王はランの開始Lv（クリア回数+1）で決まる。道中のレベルでは変わらない
     this.form = form;
     this.data = form.data;
     this.maxHp = num(form.data.hp);
@@ -1620,7 +1637,7 @@ screens.boss = {
     // 魔法守備「ほぼ無効」（オニキング）：弱点のときだけ下の 勇者Lv × MAGIC_WEAK_PER_LEVEL が効く。弱点以外は 1
     if (def.nearlyImmune && tag !== 'weak') return { dmg: RULE.MAGIC_NEARLY_IMMUNE_DAMAGE, mult, tag: 'nearly', combo: 0 };
     let dmg = Math.max(0, stats().magic * mult - def.value);
-    // 弱点を突いたら 勇者Lv × MAGIC_WEAK_PER_LEVEL を基準にする（弱点なら倒せる強さ）
+    // 弱点を突いたら 勇者Lv × MAGIC_WEAK_PER_LEVEL を基準にする（レベルを上げ切れば一撃、足りなければ残る）
     if (tag === 'weak') dmg = Math.max(dmg, state.heroLevel * RULE.MAGIC_WEAK_PER_LEVEL);
     return { dmg: dmg + combo, mult, tag, combo };
   },
@@ -1767,6 +1784,7 @@ screens.boss = {
    ========================================================= */
 const SCORE = {
   PER_KILL: 100,
+  METAL_KILL: 5000,          // メタルフラスコンを倒したときの得点（魔王並み）
   PER_SEC_LEFT: 1000,
   CLEAR_BONUS: 5000,
   WEAK_FINISH_BONUS: 10000,  // 弱点の大魔法で魔王を倒したときの加点
@@ -2011,7 +2029,7 @@ async function boot() {
   fitText(status, status);
 
   await Promise.all([
-    ...allFieldBgs().map(loadImage), loadImage(IMG.box), loadImage(IMG.reset2), loadImage(IMG.mimic),
+    discoverFieldBgs(), loadImage(IMG.box), loadImage(IMG.reset2), loadImage(IMG.mimic),
     loadImage(IMG.logo).then(makeLogoTransparent), preloadCharaSprites(HERO_NOS),
   ]);
   [...ZAKO_LOOKS, METAL_LOOK].forEach((t) => t.imgs.forEach((f) => loadImage(enemyUrl(f))));

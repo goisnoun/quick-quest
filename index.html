@@ -7,14 +7,14 @@
   <title>クイッククエスト</title>
   <!-- ?v= は更新のたびに変える（スマホや GitHub Pages に古いファイルが残ってページと食い違うのを防ぐ）。
        CSS・JS・このファイルの画像・style.css の背景画像の ?v= をそろえて上げる。main.js の画像は main.js の ?v= を自動で使う -->
-  <link rel="stylesheet" href="style.css?v=20261210g">
+  <link rel="stylesheet" href="style.css?v=20261210h">
 </head>
 <body>
   <div id="game">
 
     <!-- 1. タイトル -->
     <section id="screen-title" class="screen">
-      <img class="title-logo" src="assets/img/quick-quest-logo.png?v=20261210g" alt="QUICK QUEST">
+      <img class="title-logo" src="assets/img/quick-quest-logo.png?v=20261210h" alt="QUICK QUEST">
       <p class="title-sub">― じっかの いまで あそぼう ―</p>
       <button type="button" id="btn-title-start" class="fc-button title-start">▶ スタート</button>
       <button type="button" id="btn-title-zukan" class="fc-button title-zukan">ずかん</button>
@@ -66,7 +66,7 @@
         <p id="tavern-msg">スロットを タップして なかまを とめよう</p>
         <div id="tavern-bonus" class="tavern-bonus" hidden></div>
         <button type="button" id="btn-depart" class="depart-btn" hidden>
-          <img src="assets/img/startbutton.png?v=20261210g" alt="しゅっぱつする">
+          <img src="assets/img/startbutton.png?v=20261210h" alt="しゅっぱつする">
         </button>
       </div>
     </section>
@@ -103,7 +103,7 @@
       <div id="zako-dark" class="scene-dark"></div>
       <div class="msg-box zako-msg">
         <div class="time-bar"><div class="time-fill" id="zako-time"></div></div>
-        <p class="zako-stats">たおした <span id="zako-kills">0</span>　レベル <span id="zako-lvup">+0</span>　EXP <span id="zako-exp">0/10</span></p>
+        <p class="zako-stats">たおした <span id="zako-kills">0</span>　レベル <span id="zako-lvup">+0</span><span id="zako-exp-wrap">　EXP <span id="zako-exp">0/10</span></span></p>
         <p class="zako-next">コンボ <span id="zako-combo-now">0</span>（さいこう <span id="zako-combo-max">0</span>）</p>
       </div>
       <!-- 全体消滅ゲージ：魔王戦のひかりの玉と同じ場所。満タンで玉をタップ（カメラは使わない） -->
@@ -196,11 +196,11 @@
 
     <!-- リセットボタン：全画面の右下に常時表示（最前面） -->
     <button type="button" id="btn-reset" class="reset-btn" aria-label="リセット">
-      <img src="assets/img/reset-button.png?v=20261210g" alt="RESET">
+      <img src="assets/img/reset-button.png?v=20261210h" alt="RESET">
     </button>
 
   </div>
-  <script src="qq-data.js?v=20261210g"></script>
-  <script src="main.js?v=20261210g"></script>
+  <script src="qq-data.js?v=20261210h"></script>
+  <script src="main.js?v=20261210h"></script>
 </body>
 </html>
