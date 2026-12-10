@@ -41,13 +41,17 @@ const IMG = {
   mimic: asset('assets/enemy/mimic.png'),
 };
 
-/* 移動フェーズの背景ステージ。ランの開始Lv（クリア回数+1）が minLevel 以上のステージが候補になり、
-   候補の絵からランダムに1枚選ぶ。読み込めない絵（まだ素材が無いもの）は候補から外す。 */
-const FIELD_CASTLE_LEVEL = 10;  // 城内が出てくる開始Lv（目安 Lv10）
+/* 移動フェーズの背景ステージ（ドラクエ式：野原 → 洞窟 → 城内）。
+   ランの開始Lv（クリア回数+1）が minLevel 以上のステージがすべて候補になり、候補の絵からランダムに1枚選ぶ。
+   読み込めない絵（まだ素材が無いもの）は候補から外す。しきい値は下の定数で調整する */
+const FIELD_CAVE_LEVEL = 20;    // 洞窟が候補に加わる開始Lv
+const FIELD_CASTLE_LEVEL = 40;  // 城内が候補に加わる開始Lv
 const FIELD_STAGES = [
-  { name: 'フィールド', minLevel: 1, imgs: ['assets/img/field1.png', 'assets/img/field2.png', 'assets/img/field3.png'] },
-  { name: '城内', minLevel: FIELD_CASTLE_LEVEL, imgs: ['assets/img/adventure1.png', 'assets/img/adventure2.png', 'assets/img/adventure3.png'] },
+  { name: '野原', minLevel: 1, imgs: ['assets/img/field2.png'] },
+  { name: '洞窟', minLevel: FIELD_CAVE_LEVEL, imgs: ['assets/img/field3.png'] },
+  { name: '城内', minLevel: FIELD_CASTLE_LEVEL, imgs: ['assets/img/adventure1.png'] },
 ];
+// ※ field1.png は城内（adventure1.png）と同じ絵なので候補に入れていない
 const allFieldBgs = () => FIELD_STAGES.flatMap((st) => st.imgs).map(asset);
 function fieldBgPool(startLevel) {
   const ok = (url) => cachedImage(url)?.naturalWidth;
