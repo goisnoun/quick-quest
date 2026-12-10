@@ -7,14 +7,14 @@
   <title>クイッククエスト</title>
   <!-- ?v= は更新のたびに変える（スマホや GitHub Pages に古いファイルが残ってページと食い違うのを防ぐ）。
        CSS・JS・このファイルの画像・style.css の背景画像の ?v= をそろえて上げる。main.js の画像は main.js の ?v= を自動で使う -->
-  <link rel="stylesheet" href="style.css?v=20261210o">
+  <link rel="stylesheet" href="style.css?v=20261210p">
 </head>
 <body>
   <div id="game">
 
     <!-- 1. タイトル -->
     <section id="screen-title" class="screen">
-      <img class="title-logo" src="assets/img/quick-quest-logo-text.png?v=20261210o" alt="QUICK QUEST">
+      <img class="title-logo" src="assets/img/quick-quest-logo-text.png?v=20261210p" alt="QUICK QUEST">
       <p class="title-sub">― 1分で楽しむ昭和の王道RPG ―</p>
       <button type="button" id="btn-title-start" class="fc-button title-start">▶ スタート</button>
       <button type="button" id="btn-title-zukan" class="fc-button title-zukan">ずかん</button>
@@ -66,7 +66,7 @@
 ぶきや まほうを ゲットして つよくなろう</p>
         <div id="tavern-bonus" class="tavern-bonus" hidden></div>
         <button type="button" id="btn-depart" class="depart-btn" hidden>
-          <img src="assets/img/startbutton.png?v=20261210o" alt="しゅっぱつする">
+          <img src="assets/img/startbutton.png?v=20261210p" alt="しゅっぱつする">
         </button>
       </div>
     </section>
@@ -99,9 +99,9 @@
         <p class="zako-stats">たおした <span id="zako-kills">0</span>　レベル <span id="zako-lvup">+0</span><span id="zako-exp-wrap">　EXP <span id="zako-exp">0/10</span></span></p>
         <p class="zako-next">コンボ <span id="zako-combo-now">0</span>（さいこう <span id="zako-combo-max">0</span>）</p>
       </div>
-      <!-- 全体消滅ゲージ：魔王戦のひかりの玉と同じ場所。満タンで玉をタップ（カメラは使わない） -->
-      <button type="button" class="orb no-camera" id="btn-nuke" aria-label="ぜんたいしょうめつ" disabled>
-        <span class="orb-fallback">ぜんたい<br>しょうめつ</span>
+      <!-- 魔法の全体攻撃ゲージ：魔王戦のひかりの玉と同じ場所。満タンで玉をタップ（カメラは使わない） -->
+      <button type="button" class="orb no-camera" id="btn-nuke" aria-label="ぜんたいまほう" disabled>
+        <span class="orb-fallback">ぜんたい<br>まほう</span>
       </button>
     </section>
 
@@ -210,21 +210,22 @@
          黒帯そのものは各画面の背景の下の部分（style.css の --band-*）で塗る -->
     <footer id="footer" class="footer">
       <a class="melon-link" id="melon-link" href="https://note.com/melonmask" target="_blank" rel="noopener" aria-label="メロン課長の note">
-        <img src="assets/img/melon-icon-pc.png?v=20261210o" alt="メロン課長">
+        <img src="assets/img/melon-icon-pc.png?v=20261210p" alt="メロン課長">
       </a>
-      <!-- 自社バナー枠（表示 320×60px）のプレースホルダー。画像とリンク先は仮 -->
-      <a class="ad-banner" id="ad-banner" href="https://note.com/" target="_blank" rel="noopener">
-        <span>バナー枠 320×60（仮）</span>
+      <!-- 自社バナー枠（表示 320×60px、画像は 640×120）：チンチロモンスター -->
+      <a class="ad-banner" id="ad-banner" href="https://goisnoun.github.io/dice-battle-v2/" target="_blank" rel="noopener" aria-label="チンチロモンスター">
+        <img src="assets/img/banner-chinchiro.png?v=20261210p" alt="チンチロモンスター" onerror="this.remove()">
+        <span>チンチロモンスター</span>
       </a>
     </footer>
 
     <!-- リセットボタン：全画面の右下に常時表示（最前面） -->
     <button type="button" id="btn-reset" class="reset-btn" aria-label="リセット">
-      <img src="assets/img/reset-button.png?v=20261210o" alt="RESET">
+      <img src="assets/img/reset-button.png?v=20261210p" alt="RESET">
     </button>
 
   </div>
-  <script src="qq-data.js?v=20261210o"></script>
-  <script src="main.js?v=20261210o"></script>
+  <script src="qq-data.js?v=20261210p"></script>
+  <script src="main.js?v=20261210p"></script>
 </body>
 </html>

@@ -159,15 +159,17 @@ button {
 .sound-btn {
   position: absolute;
   left: 50%;
-  top: calc(1300 * var(--u));
+  top: calc(1380 * var(--u));   /* ずかんボタン（〜1300）の下に すきまを空ける */
   transform: translateX(-50%);
-  font-size: calc(40 * var(--u));
+  min-width: calc(360 * var(--u));
+  font-size: calc(46 * var(--u));
   color: #fff;
-  border: calc(6 * var(--u)) solid #fff;
-  border-radius: calc(12 * var(--u));
-  padding: calc(6 * var(--u)) calc(30 * var(--u));
+  border: calc(8 * var(--u)) solid #fff;
+  border-radius: calc(14 * var(--u));
+  padding: calc(16 * var(--u)) calc(40 * var(--u));
   background: #000;
 }
+.sound-btn:active { transform: translate(-50%, calc(6 * var(--u))); }
 .sound-btn.off { color: #889; border-color: #556; }
 .title-zukan:disabled { opacity: .4; }
 .hero-msg, .result-msg { display: flex; align-items: center; justify-content: center; text-align: center; }
@@ -177,7 +179,7 @@ button {
   translate: -50% 0;
   width: max-content;
   max-width: calc(960 * var(--u));
-  top: calc(1240 * var(--u));
+  top: calc(850 * var(--u));     /* スタートボタンの上（読み込みの失敗などを出す） */
   font-size: calc(32 * var(--u));
   color: #fff;
   background: #000;
@@ -234,7 +236,7 @@ button {
 .hud {
   position: absolute; left: 0; top: 0; width: 100%;
   height: calc(120 * var(--u));
-  background: #000 url("assets/img/hud_header.png?v=20261210o") no-repeat top left / 100% auto;
+  background: #000 url("assets/img/hud_header.png?v=20261210p") no-repeat top left / 100% auto;
   z-index: 30;
   pointer-events: none;
 }
@@ -257,7 +259,7 @@ button {
   position: absolute;
   top: calc(14 * var(--u));
   height: calc(92 * var(--u));
-  background: #000 url("assets/img/hud_header.png?v=20261210o") no-repeat;
+  background: #000 url("assets/img/hud_header.png?v=20261210p") no-repeat;
   background-size: calc(1080 * var(--u)) auto;
   transform-origin: right center;
 }
@@ -269,7 +271,7 @@ button {
 
 /* ---------- 3. 酒場ルーレット ---------- */
 #screen-tavern {
-  background: var(--bands), #4a0022 url("assets/img/slot_background.png?v=20261210o") no-repeat top center / 100% auto;
+  background: var(--bands), #4a0022 url("assets/img/slot_background.png?v=20261210p") no-repeat top center / 100% auto;
 }
 .tavern-top {
   position: absolute;
@@ -394,6 +396,10 @@ button {
   text-decoration: none;
   box-shadow: 0 0 0 calc(6 * var(--u)) #000;
 }
+/* バナー画像があれば枠いっぱいに出す（画像が読めないときは下の文字だけ） */
+.ad-banner:has(img) { border: none; background: #000; }
+.ad-banner img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: auto; }
+.ad-banner:active { transform: translateY(calc(6 * var(--u))); }
 .tavern-bonus { text-align: center; color: #fff; font-size: calc(38 * var(--u)); line-height: 1.25; }
 .tavern-bonus small { color: #fff; font-size: calc(28 * var(--u)); }
 
@@ -574,8 +580,8 @@ button {
 .scene-dark.instant { transition: none; }
 
 /* ---------- 5. ザコ戦 ---------- */
-#screen-zako { background: var(--bands), #000 url("assets/img/zako_background.png?v=20261210o") no-repeat top center / 100% auto; }
-/* ザコ戦も魔王戦と同じ3段：上段＝敵（120〜1075）、中段＝全体消滅ゲージの玉（〜1430）、下段＝フッターのメッセージ */
+#screen-zako { background: var(--bands), #000 url("assets/img/zako_background.png?v=20261210p") no-repeat top center / 100% auto; }
+/* ザコ戦も魔王戦と同じ3段：上段＝敵（120〜1075）、中段＝魔法の全体攻撃ゲージの玉（〜1430）、下段＝フッターのメッセージ */
 #screen-zako::before {
   content: "";
   position: absolute;
@@ -666,7 +672,7 @@ button {
 .zako-msg { font-size: calc(38 * var(--u)); line-height: 1.45; }
 
 /* ---------- 6. 魔王戦 ---------- */
-#screen-boss { background: var(--bands), #000 url("assets/img/boss_background.png?v=20261210o") no-repeat top center / 100% auto; }
+#screen-boss { background: var(--bands), #000 url("assets/img/boss_background.png?v=20261210p") no-repeat top center / 100% auto; }
 /* 3段レイアウト：上段＝魔王（背景画像の 〜1075）、中段＝ひかりの玉、下段＝メッセージ。
    背景画像の下半分（もとのメッセージ窓）は隠して、中段と下段を作り直す */
 #screen-boss::before {

@@ -101,10 +101,10 @@ const RULE = {
   HERO_BASE_ATTACK_PER_LEVEL: 1,
   HERO_BASE_MAGIC_PER_LEVEL: 1,
   // 会心
-  CRIT_LUCK_DIV: 1000,    // 会心率 ＝ 運合計 ／ この値
+  CRIT_RATE_DIV: 100,     // 会心率 ＝ 4人の会心合計 ／ この値（会心合計がそのまま ％）。運は関係しない
   CRIT_MULT: 2,           // 会心のダメージ倍率
-  NUKE_MAX: 1000,         // 全体消滅ゲージの満タン値
-  NUKE_PER_CRIT: 10,      // 1回の攻撃ごとに 会心合計 × この値 をゲージに加算
+  NUKE_MAX: 1000,         // 魔法の全体攻撃ゲージの満タン値
+  NUKE_MAGIC_DIV: 10,     // 1回の攻撃ごとに 魔法合計 ÷ この値 をゲージに加算（会心合計では溜まらない）
   // 経験値：敵の levelup を経験値として足し、この点数ごとに勇者レベル +1（端数は持ち越し）
   // 1 ＝ 1ポイントで1レベル。レベルアップで上がるのは勇者の こうげき・まほう だけ（仲間は上がらない）
   EXP_PER_LEVEL: 1,
@@ -112,11 +112,12 @@ const RULE = {
   MIMIC_PER_LUCK: 0.005,
   MIMIC_MAX: 0.25,
   // 大魔法の属性倍率
-  // 大魔法のダメージ ＝ 勇者Lv × 係数（弱点／通常／耐性）。魔王の魔法守備では減らない。
-  // 魔法合計は ダメージではなく、ひかりの玉の初期ポイント（＝撃てる回数）に効く
+  // 大魔法のダメージ ＝ 勇者Lv × 係数 ＋ 魔法合計 × 係数 ÷ MAGIC_STAT_DIV − 魔王の魔法守備（最低1）
+  // 係数は 弱点／通常／耐性 で変わる。魔法守備の弱い魔王ほど魔法系の編成が効く
   MAGIC_WEAK_PER_LEVEL: 100,
   MAGIC_NORMAL_PER_LEVEL: 40,
   MAGIC_RESIST_PER_LEVEL: 15,
+  MAGIC_STAT_DIV: 10,
   MAGIC_NEARLY_IMMUNE_DAMAGE: 1, // 魔法守備「ほぼ無効」のときの大魔法ダメージ
   COMBO_MAGIC_BONUS: 2,          // ザコ戦の最大コンボ × この値 を、魔王戦の最初の大魔法に加算
 };
@@ -195,16 +196,45 @@ const sound = {
 };
 // 場面ごとの音（名前 → 鳴らし方）
 const SE = {
-  hit() { const now = performance.now(); if (now - sound.lastHit < 45) return; sound.lastHit = now; sound.tone(520, 0.06, { to: 260 }); },
+  // 剣の攻撃音：短いノイズ ＋ 下へすべる音
+  hit() {
+    const now = performance.now();
+    if (now - sound.lastHit < 45) return;
+    sound.lastHit = now;
+    sound.noise(0.05, { vol: 0.5 });
+    sound.tone(900, 0.09, { to: 180 });
+  },
+  // ザコを倒したとき：剣の攻撃音（強め）
+  slash() {
+    sound.noise(0.08, { vol: 0.8 });
+    sound.tone(1200, 0.14, { to: 120 });
+  },
   crit() { sound.seq([880, 1320, 1760], 0.045); sound.noise(0.12, { vol: 0.6 }); },
-  levelup() { sound.seq([523, 659, 784, 1047], 0.06); },
+  // レベルアップ：上がっていく分散和音（短く連続で鳴りすぎないよう間引く）
+  levelup(at = 0) {
+    const now = performance.now();
+    if (now - (sound.lastUp || 0) < 160) return;
+    sound.lastUp = now;
+    [587, 740, 880, 1175, 1480].forEach((f, i) => sound.tone(f, 0.07, { at: at + i * 0.05 }));
+  },
   leveldown() { sound.seq([392, 311, 233], 0.08, { type: 'triangle' }); },
   box() { sound.tone(988, 0.07); sound.tone(1319, 0.18, { at: 0.07 }); },
   mimic() { sound.tone(330, 0.35, { type: 'sawtooth', to: 110, vol: 0.8 }); sound.tone(220, 0.25, { type: 'square', to: 90, at: 0.1, vol: 0.6 }); },
   mimicHit() { sound.tone(300, 0.05, { to: 180 }); },
-  nuke() { sound.noise(0.7); sound.tone(160, 0.6, { to: 40, type: 'square' }); },
+  // 全体まほう：呪文の音 ＋ 爆発
+  nuke() { SE.spell(); sound.noise(0.7, { at: 0.35 }); sound.tone(160, 0.6, { to: 40, type: 'square', at: 0.35 }); },
+  // 呪文っぽい音：細かい音が一気にかけ上がるのを2回
+  spell() {
+    for (let r = 0; r < 2; r++) {
+      for (let i = 0; i < 14; i++) sound.tone(440 * Math.pow(2, i / 6), 0.03, { at: r * 0.17 + i * 0.012, vol: 0.8 });
+    }
+  },
+  // シーン遷移：ザザザ（ノイズを3回）
+  transition() { [0, 0.07, 0.14].forEach((at) => sound.noise(0.05, { at, vol: 0.55 })); },
+  // ボタンのタップ音：ピッ
+  tap() { sound.tone(1568, 0.04, { vol: 0.7 }); },
   orbTick() { sound.tone(880, 0.08); },
-  superCast() { sound.tone(200, 0.45, { to: 1600, type: 'sawtooth', vol: 0.7 }); sound.noise(0.35, { at: 0.35, vol: 0.8 }); },
+  superCast() { SE.spell(); sound.tone(300, 0.4, { to: 2400, vol: 0.6, at: 0.34 }); sound.noise(0.35, { at: 0.6, vol: 0.8 }); },
   bossAppear() { sound.seq([196, 185, 147, 0, 110], 0.16, { type: 'square', vol: 0.9 }); },
   clear() { sound.seq([523, 523, 523, 698, 880, 0, 784, 1047], 0.11); },
   wipe() { sound.seq([392, 330, 262, 196, 131], 0.16, { type: 'triangle' }); },
@@ -213,6 +243,12 @@ const SE = {
 };
 // 最初のタップで音を使えるようにする（iOS などは操作の中でしか音を出し始められない）
 window.addEventListener('pointerdown', () => sound.unlock(), { capture: true });
+// ふつうのボタンを押したときのタップ音（自分の音を持つボタン・攻撃の操作は除く）
+const SE_TAP_SKIP = '.slot, #btn-depart, #btn-nuke, #boss-window, #orb, #btn-sound';
+window.addEventListener('click', (e) => {
+  const b = e.target.closest('button, a.ad-banner, a.melon-link');
+  if (b && !b.matches(SE_TAP_SKIP)) SE.tap();
+}, { capture: true });
 
 /* ---------------------------------------------------------
    データの索引
@@ -476,6 +512,7 @@ function go(name) {
     if (screens[current].exit) screens[current].exit();
     $(`#screen-${current}`).classList.remove('active');
   }
+  if (current && current !== name) SE.transition(); // 次のシーンへ：ザザザ
   current = name;
   $(`#screen-${name}`).classList.add('active');
   screens[name].enter();
@@ -568,7 +605,7 @@ function clearEffects(root) {
   $$('.on', root).forEach((el) => el.classList.remove('on'));
   root.classList.remove('screen-shake');
 }
-/* ひかりの玉（魔王戦）と全体消滅ゲージ（ザコ戦）の大きさと位置：ORB 定数から */
+/* ひかりの玉（魔王戦）と魔法の全体攻撃ゲージ（ザコ戦）の大きさと位置：ORB 定数から */
 function setOrbVars(scr) {
   scr.style.setProperty('--orb-size', `calc(${ORB.size} * var(--u))`);
   scr.style.setProperty('--orb-top', `calc(${ORB.centerY - ORB.size / 2} * var(--u))`);
@@ -606,7 +643,7 @@ function recordDefeat(name, score) {
   row.score += score;
 }
 // 会心判定
-const rollCrit = () => Math.random() < stats().luck / RULE.CRIT_LUCK_DIV;
+const rollCrit = () => Math.random() < Math.max(0, stats().critical) / RULE.CRIT_RATE_DIV;
 
 /* =========================================================
    1. タイトル
@@ -1074,7 +1111,7 @@ screens.field = {
    ========================================================= */
 const ZAKO_SECONDS = 15;
 const ZAKO_DARK_MS = 800;       // ザコ戦の終わりの暗転の長さ
-const ZAKO_ARENA_H = 957;        // 敵が動き回る範囲（1080×957。下は全体消滅ゲージの玉とメッセージ）
+const ZAKO_ARENA_H = 957;        // 敵が動き回る範囲（1080×957。下は全体攻撃ゲージの玉とメッセージ）
 const ZAKO_MAX_ON_SCREEN = 4;   // 画面に同時に出ている敵の数（最大）
 // 補充：制限時間のあいだ敵は無限に出る。枠が空いてから次の敵が出るまでの秒数 ＝ BASE ÷（1 ＋ 速さ合計 ÷ SPEED_DIV）
 const ZAKO_REFILL = { BASE: 0.8, SPEED_DIV: 50 };
@@ -1374,8 +1411,8 @@ screens.zako = {
     } else {
       SE.hit();
     }
-    // 全体消滅ゲージ：1回の攻撃ごとに 会心合計 × NUKE_PER_CRIT を加算
-    this.gauge = Math.min(RULE.NUKE_MAX, this.gauge + Math.max(0, st.critical) * RULE.NUKE_PER_CRIT);
+    // 魔法の全体攻撃ゲージ：1回の攻撃ごとに 魔法合計 ÷ NUKE_MAGIC_DIV を加算（剣は単体、魔法は全体）
+    this.gauge = Math.min(RULE.NUKE_MAX, this.gauge + Math.max(0, st.magic) / RULE.NUKE_MAGIC_DIV);
     this.updateGauge();
     if (enemy.hp <= 0) {
       this.kill(enemy, false);
@@ -1432,7 +1469,9 @@ screens.zako = {
     const r = this.arena.getBoundingClientRect();
     const ty = (enemy.y / ZAKO_ARENA_H) * r.height - 30;
     if (pts) floatText(this.arena, enemy.x, ty, `LV ${pts > 0 ? '+' : ''}${pts}`, pts > 0 ? 'exp' : 'down');
-    if (moved > 0) SE.levelup();
+    // 倒したとき：剣の攻撃音 ＋ レベルアップ音（全体まほうで倒したときは まほうの音だけ）
+    if (!byNuke) SE.slash();
+    if (moved > 0) SE.levelup(byNuke ? 0.5 : 0.12);
     else if (pts < 0) SE.leveldown();
     if (enemy.metal) showBanner('#zako-event', `${enemy.data.name}を たおした！<small>レベル +${moved}</small>`);
     else if (moved < 0) showBanner('#zako-event', `じばくした！<small>レベルが ${-moved} さがった…</small>`);
@@ -1462,14 +1501,14 @@ screens.zako = {
     showBanner('#zako-event', `<small>${enemy.data.name}は にげだした！</small>`);
   },
 
-  // 全体消滅：画面上の敵を全部まとめて倒す（レベルアップ量は全部入る）
+  // 魔法の全体攻撃：画面上の敵を全部まとめて倒す（レベルアップ量は全部入る）
   nuke() {
     if (this.gauge < RULE.NUKE_MAX || this.over) return;
     this.gauge = 0;
     this.updateGauge();
     playOnce($('#zako-flash'), 'on');
     playOnce($('#screen-zako'), 'screen-shake');
-    showBanner('#zako-banner', 'ドカーン！');
+    showBanner('#zako-banner', 'ぜんたいまほう！');
     SE.nuke();
     this.enemies.filter((en) => en && !en.dead).forEach((en) => {
       state.zakoDamage += Math.max(0, en.hp);
@@ -1615,10 +1654,11 @@ const bossHitUrl = (family) => enemyUrl(`boss${family}_hit.png`); // 被弾画�
 // 画像がまだ無い系統は、ほかの系統の同じ段階の絵で代用する（素材が来たら自動で本物に切り替わる）
 const BOSS_IMG_FALLBACK = { 3: 2, 4: 1 };
 const BOSS_DEFEAT_MS = 3400;    // 時間切れ（全滅）演出の長さ
-// ひかりの玉のゲージ：最大 SUPER_GAUGE_MAX ポイント。連打1回で SUPER_PER_TAP ポイント（25回で満タン）。
-// 魔王戦の開始時に 魔法合計（MP）をそのまま初期ポイントとして入れる（上限は最大値）。発射したら0に戻り、2発目からは連打だけ。発射回数の上限なし
+// ひかりの玉のゲージ：最大 SUPER_GAUGE_MAX ポイント。魔王戦の開始時は 0。
+// 連打1回で SUPER_PER_TAP ＋ 魔法合計 ÷ SUPER_MAGIC_DIV ポイント（魔法系の編成ほど早く溜まる）。発射したら0に戻る。発射回数の上限なし
 const SUPER_GAUGE_MAX = 100;
 const SUPER_PER_TAP = 4;
+const SUPER_MAGIC_DIV = 50;
 const SUPER_SHOW_MS = 1600;
 const SUPER_HIT_AT = 0.6;          // 大魔法の演出のうち、ダメージが入る時点（SUPER_SHOW_MS に対する割合）
 const SUPER_AFTER_HIT_MS = 1300;   // ダメージが入ってから、ダメージ数字の演出が終わるまで（このあと制限時間が動き出す）
@@ -1703,7 +1743,7 @@ screens.boss = {
     this.running = false;
     this.superBusy = false;
     this.done = false;
-    this.superGauge = Math.min(SUPER_GAUGE_MAX, Math.max(0, stats().magic)); // 初期ポイント ＝ 魔法合計
+    this.superGauge = 0;
     this.comboBonus = state.maxCombo * RULE.COMBO_MAGIC_BONUS;
     this.camera = null;
     state.bossDamage = 0;
@@ -1827,7 +1867,7 @@ screens.boss = {
     const r = $('#screen-boss').getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * 1080;
     const y = e.clientY - r.top;
-    this.superGauge = Math.min(SUPER_GAUGE_MAX, this.superGauge + SUPER_PER_TAP);
+    this.superGauge = Math.min(SUPER_GAUGE_MAX, this.superGauge + SUPER_PER_TAP + Math.max(0, stats().magic) / SUPER_MAGIC_DIV);
     this.updateSuperGauge();
     if (def.immune) {
       floatText($('#boss-popups'), x, y, 'きかない！', 'nohit');
@@ -1883,7 +1923,7 @@ screens.boss = {
     if (def.immune) return { dmg: 0, mult, tag, combo: 0 };
     // 魔法守備「ほぼ無効」（オニキング）：弱点のときだけ 勇者Lv × MAGIC_WEAK_PER_LEVEL が効く。弱点以外は 1
     if (def.nearlyImmune && tag !== 'weak') return { dmg: RULE.MAGIC_NEARLY_IMMUNE_DAMAGE, mult, tag: 'nearly', combo: 0 };
-    const dmg = state.heroLevel * mult;
+    const dmg = Math.max(1, Math.floor(state.heroLevel * mult + (Math.max(0, stats().magic) * mult) / RULE.MAGIC_STAT_DIV - def.value));
     return { dmg: dmg + combo, mult, tag, combo };
   },
 
