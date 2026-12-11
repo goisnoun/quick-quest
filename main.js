@@ -923,7 +923,7 @@ screens.hero = {
     fitText($('.hero-head'), $('.hero-head'));
     // 9. 現代の勇者が選べるときの説明
     $('.hero-foot').textContent = gendaiUnlocked()
-      ? '現代の勇者を選んだら、\n魔王のダメージ数を競うモードになるよ。'
+      ? 'げんだいの ゆうしゃを えらんだら、\nまおうの ダメージすうを\nきそう モードに なるよ'
       : 'ゆうしゃを えらんだら、\nまおうを たおす なかまを あつめよう';
     heroHud('hero');
   },
