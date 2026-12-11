@@ -12,9 +12,10 @@
 /* ---------------------------------------------------------
    定数・素材
    --------------------------------------------------------- */
-const GENDAI_NO = 105;            // 現代の勇者（データには無いので起動時に足す。スーツ＋ピンクのマント＋傘の剣）
-const HERO_NOS = [1, 2, GENDAI_NO]; // 勇者（酒場の出現プールからは除外）
-const HERO_KANA = { 1: 'おとこゆうしゃ', 2: 'おんなゆうしゃ', [GENDAI_NO]: 'げんだいのゆうしゃ' }; // 勇者選択で漢字の下に出すひらがな
+const GENDAI_NO = 57;             // 現代の勇者 ＝ 57番「東京都」そのもの（絵・数値はデータの57番。仲間としても酒場に出る）
+const HERO_NOS = [1, 2];          // 男勇者・女勇者（酒場の出現プールからは除外。AP・MP は開始Lvから）
+const HERO_CHOICES = [1, 2, GENDAI_NO]; // 勇者選択に出す3枠
+const HERO_KANA = { 1: 'おとこゆうしゃ', 2: 'おんなゆうしゃ', [GENDAI_NO]: 'げんだいの ゆうしゃ' }; // 勇者選択で漢字の下に出すひらがな
 const HERO_UNLOCK = { 1: 0, 2: 10, [GENDAI_NO]: 99 }; // 勇者を選べるようになる開始Lv（現代の勇者は 魔王4体を全部たおしていることも条件）
 const SLOT_COUNT = 3;             // 仲間の人数
 const SLOT_SWITCH_MS = 80;        // スロットのキャラ切り替え間隔
@@ -81,9 +82,7 @@ function fieldBgPool(startLevel) {
   return allFieldBgs().filter(ok);
 }
 
-// 現代の勇者は1枚絵（歩行の2コマ目も同じ絵）
-const spriteUrl = (no, frame) => (Number(no) === GENDAI_NO ? asset('assets/chara/gendai_1.png')
-  : asset(`assets/chara/chara${String(no).padStart(2, '0')}_${frame}.png`));
+const spriteUrl = (no, frame) => asset(`assets/chara/chara${String(no).padStart(2, '0')}_${frame}.png`);
 const enemyUrl = (file) => asset(`assets/enemy/${file}`);
 
 /* =========================================================
@@ -245,6 +244,8 @@ const SE = {
   wipe() { sound.seq([392, 330, 262, 196, 131], 0.16, { type: 'triangle' }); },
   slotStop() { sound.tone(1047, 0.05); sound.tone(1568, 0.08, { at: 0.05 }); },
   depart() { sound.seq([659, 784, 988], 0.07); },
+  // 裏技の入力が1つ合うたびに：だんだん高くなる ピッ
+  konami(step) { sound.tone(523 * Math.pow(2, step / 12 * 2), 0.07); },
 };
 // 最初のタップで音を使えるようにする（iOS などは操作の中でしか音を出し始められない）
 window.addEventListener('pointerdown', () => sound.unlock(), { capture: true });
@@ -262,14 +263,6 @@ const DATA = (typeof QQ_DATA !== 'undefined') ? QQ_DATA : null;
 const byNo = new Map();
 const enemyByName = new Map();
 if (DATA) {
-  // 現代の勇者（データに無ければ足す。数値は男勇者と同じ：AP・MP は開始Lvから）
-  if (!DATA.characters.some((c) => c.no === GENDAI_NO)) {
-    const base = DATA.characters.find((c) => c.no === 1) || {};
-    DATA.characters.push({
-      ...base, no: GENDAI_NO, name: '現代の勇者', kana: 'げんだいのゆうしゃ', levellock: 99, rare: 0, meisan: null,
-      desc: 'スーツに ピンクの マント、かさの けんを たずさえた いまどきの ゆうしゃ。まおうと ダメージの かずを きそう。',
-    });
-  }
   DATA.characters.forEach((c) => byNo.set(c.no, c));
   DATA.enemies.forEach((e) => enemyByName.set(e.name, e));
 }
@@ -277,7 +270,7 @@ const charaName = (no) => byNo.get(no)?.name || '';
 
 /* debugモード（裏技）：開始Lv99・魔王を全部たおした状態・現代の勇者が選べる状態で遊べる。
    セーブデータ（クリア回数・図鑑・ハイスコアなど）は書き換えない一時的な状態。ページを読み直すと元に戻る */
-const debug = { on: false, level: 99 };
+const debug = { on: false, level: 99, allBosses: true };
 // セーブ：debugモードのあいだは書かない
 function save(key, value) {
   if (debug.on) return;
@@ -464,7 +457,7 @@ function readInt(key, min) {
 }
 function readHero() {
   const v = parseInt(localStorage.getItem(LS_HERO), 10);
-  return HERO_NOS.includes(v) ? v : null;
+  return HERO_CHOICES.includes(v) ? v : null;
 }
 function readZukan() {
   try {
@@ -509,7 +502,7 @@ function addMonster(name) {
 // 魔王4系統のうち たおしたことのある系統の数（どの姿でも1回たおせば その系統は討伐済み）
 function bossProgress() {
   const fams = buildBossFamilies();
-  if (debug.on) return { done: fams.length, total: fams.length, fams: fams.map((f) => ({ f, done: true })) };
+  if (debug.on && debug.allBosses) return { done: fams.length, total: fams.length, fams: fams.map((f) => ({ f, done: true })) };
   const got = readMonsters();
   const list = fams.map((f) => ({ f, done: f.forms.some((fm) => got.has(fm.data.name)) }));
   return { done: list.filter((x) => x.done).length, total: fams.length, fams: list };
@@ -728,9 +721,10 @@ screens.title = {
 
 /* 7. 裏技：タイトル画面で スワイプ 上・上・下・下・左・右・左・右 ＋ タップ2回（コナミコマンドのスマホ版）→ debugモード */
 const KONAMI = ['U', 'U', 'D', 'D', 'L', 'R', 'L', 'R', 'T', 'T'];
+const KONAMI_SWIPE_MIN = 0.03;   // スワイプとみなす最小の距離（画面幅に対する割合）。これより短い動きはタップ
+const konami = { step: 0 };      // いくつ目まで合っているか（RESET ボタンでも 0 に戻す）
 function setupKonami() {
   const el = $('#screen-title');
-  const seq = [];
   let start = null;
   el.addEventListener('pointerdown', (e) => {
     if (current !== 'title' || !e.isPrimary) return;
@@ -740,27 +734,30 @@ function setupKonami() {
     if (!start || current !== 'title') return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
-    const min = el.getBoundingClientRect().width * 0.08; // 画面幅の8%以上動いたらスワイプ
+    const min = el.getBoundingClientRect().width * KONAMI_SWIPE_MIN;
     let k = null;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) >= min) k = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U');
+    // 方向は 縦と横の 大きいほうに丸める
+    if (Math.max(Math.abs(dx), Math.abs(dy)) >= min) k = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U');
     else if (!start.onButton) k = 'T';
     start = null;
     if (!k) return;
-    seq.push(k);
-    if (seq.length > KONAMI.length) seq.shift();
-    if (seq.join() === KONAMI.join()) { seq.length = 0; startDebug(true); }
+    if (k !== KONAMI[konami.step]) { konami.step = 0; return; } // まちがえたら 音を出さずに最初から
+    SE.konami(konami.step);
+    konami.step += 1;
+    if (konami.step >= KONAMI.length) { konami.step = 0; startDebug(99); }
   });
 }
-function startDebug(announce) {
+// level 99：開始Lv99＋魔王全討伐＋現代の勇者解放（裏技・?debug=99）／level 1：開始Lv1・未解放のまま（?debug=1）
+function startDebug(level = 99) {
   debug.on = true;
+  debug.level = level;
+  debug.allBosses = level >= 99;
   loadSaved();
   if (current === 'title') screens.title.enter();
-  if (announce) {
-    SE.levelup();
-    const st = $('#title-status');
-    st.textContent = 'うらわざ はつどう！ デバッグモード（Lv99）';
-    fitText(st, st);
-  }
+  SE.levelup();
+  const st = $('#title-status');
+  st.textContent = level >= 99 ? 'うらわざ はつどう！ デバッグモード（Lv99）' : `テストモード（Lv${level}・セーブしない）`;
+  fitText(st, st);
 }
 
 /* タイトルロゴの白い地を透明にする */
@@ -851,7 +848,8 @@ screens.tavern = {
     loadSaved();
     // 勇者は勇者選択で決めた state.heroNo（debugモードはセーブしないので、ここで読み直さない）
     // 出現プール：解放Lv（levellock）が勇者レベルに届いたキャラ。勇者は除外。重みはレアから
-    this.pool = DATA.characters.filter((c) => !HERO_NOS.includes(c.no)
+    // 現代の勇者（東京都）で出たときは、東京都が仲間にもう1人出ないようにする
+    this.pool = DATA.characters.filter((c) => !HERO_NOS.includes(c.no) && c.no !== state.heroNo
       && (RULE.UNLOCK_INCLUSIVE ? c.levellock <= state.heroLevel : c.levellock < state.heroLevel));
     preloadCharaSprites(this.pool.map((c) => c.no));
 
@@ -1165,9 +1163,7 @@ screens.field = {
       const frame = ((walkFrame + i) % 2) + 1;
       const img = cachedImage(spriteUrl(no, frame));
       if (!img || !img.naturalWidth) continue;
-      ctx.imageSmoothingEnabled = no === GENDAI_NO; // 手描きの現代の勇者だけ なめらかに
       ctx.drawImage(img, FIELD.PARTY_X - s / 2, this.partyY[i] + this.exitY - s / 2, s, s);
-      ctx.imageSmoothingEnabled = false;
     }
   },
 
@@ -1811,7 +1807,8 @@ const SUPER_PER_TAP = 4;
 const SUPER_MAGIC_DIV = 50;
 const SUPER_SHOW_MS = 1600;
 const SUPER_HIT_AT = 0.6;          // 大魔法の演出のうち、ダメージが入る時点（SUPER_SHOW_MS に対する割合）
-const SUPER_AFTER_HIT_MS = 1300;   // ダメージが入ってから、ダメージ数字の演出が終わるまで（このあと制限時間が動き出す）
+const SUPER_DMG_TEXT_MS = 1200;    // ダメージ数字・「じゃくてんだ！」の表示の長さ（style.css の .dmg.weak / .dmg.verdict と同じ）
+const SUPER_RESUME_PAD_MS = 500;   // 表示が消えてから 制限時間が動き出すまでの すきま
 const SUPER_COUNTDOWN_SEC = 3;  // 玉をタップしてから色を判定するまでの秒数（0 になった瞬間の映像で判定）
 // ひかりの玉（1080基準）。魔王戦は3段：上段＝魔王（〜1075）／中段＝ひかりの玉／下段＝メッセージ（1480〜）。
 // 玉は中段の中央。直径は画面幅の約1/3
@@ -2137,8 +2134,8 @@ screens.boss = {
       if (result.dmg > 0) this.damage(result.dmg, result.tag === 'weak');
     });
     phase.later(SUPER_SHOW_MS, () => banner.remove());
-    // 制限時間の再開は、ボスへの攻撃（ダメージ数字の演出）が終わってから
-    phase.later(Math.max(SUPER_SHOW_MS, SUPER_SHOW_MS * SUPER_HIT_AT + SUPER_AFTER_HIT_MS), () => {
+    // 制限時間の再開は、大魔法の演出とダメージ表示が全部終わってから（それまでタイマーは止まったまま）
+    phase.later(Math.max(SUPER_SHOW_MS, SUPER_SHOW_MS * SUPER_HIT_AT + SUPER_DMG_TEXT_MS) + SUPER_RESUME_PAD_MS, () => {
       this.superBusy = false;
       $('.boss-count').classList.remove('paused');
       if (!this.done) setMsg('#boss-msg', 'れんだで こうげき！');
@@ -2510,7 +2507,7 @@ screens.zukan = {
     let zn = 0;
     let bn = 0;
     list.forEach((m) => {
-      const ok = got.has(m.name) || (debug.on && m.boss);
+      const ok = got.has(m.name) || (debug.on && debug.allBosses && m.boss);
       const cell = document.createElement('button');
       cell.type = 'button';
       cell.className = `zukan-cell ${ok ? 'got' : 'unknown'}${m.boss ? ' boss' : ''}`;
@@ -2607,6 +2604,7 @@ function setupResetButton() {
   btn.addEventListener('pointerleave', pressOff);
   btn.addEventListener('pointercancel', pressOff);
   btn.addEventListener('click', () => {
+    konami.step = 0; // 裏技の入力も 最初から受け付け直す
     if (current === 'tavern') screens.tavern.respin();
     else if (current && current !== 'title') go('title');
   });
@@ -2631,7 +2629,7 @@ async function boot() {
 
   await Promise.all([
     discoverFieldBgs(), loadImage(IMG.box), loadImage(IMG.reset2), loadImage(IMG.mimic),
-    loadImage(IMG.logo).then(makeLogoTransparent), preloadCharaSprites(HERO_NOS), loadImage(asset('assets/img/gendai-yusha.png')),
+    loadImage(IMG.logo).then(makeLogoTransparent), preloadCharaSprites(HERO_CHOICES), loadImage(asset('assets/img/gendai-yusha.png')),
   ]);
   [...ZAKO_LOOKS, METAL_LOOK].forEach((t) => [...t.imgs, ...Object.values(t.hitImgs || {})].forEach((f) => loadImage(enemyUrl(f))));
   buildBossFamilies().forEach((f) => f.forms.forEach((fm) => loadImage(enemyUrl(`${fm.data.move}.png`))));
@@ -2647,8 +2645,10 @@ async function boot() {
   });
   zukanBtn.addEventListener('click', () => go('zukan'));
   setupKonami();
-  // テスト用：URL に ?debug=99 を付けても debugモード
-  if (new URLSearchParams(location.search).get('debug') === '99') startDebug(true);
+  // テスト用：URL に ?debug=99（Lv99・全部解放）／?debug=1（Lv1・未解放）を付けても debugモード
+  const dbg = new URLSearchParams(location.search).get('debug');
+  if (dbg === '99') startDebug(99);
+  else if (dbg === '1') startDebug(1);
   else screens.title.enter();
   // 効果音の ON/OFF
   const soundBtn = $('#btn-sound');
