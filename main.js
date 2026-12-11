@@ -15,7 +15,7 @@
 const GENDAI_NO = 57;             // 現代の勇者 ＝ 57番「東京都」そのもの（絵・数値はデータの57番。仲間としても酒場に出る）
 const HERO_NOS = [1, 2];          // 男勇者・女勇者（酒場の出現プールからは除外。AP・MP は開始Lvから）
 const HERO_CHOICES = [1, 2, GENDAI_NO]; // 勇者選択に出す3枠
-const HERO_KANA = { 1: 'おとこゆうしゃ', 2: 'おんなゆうしゃ', [GENDAI_NO]: 'げんだいの ゆうしゃ' }; // 勇者選択で漢字の下に出すひらがな
+const HERO_KANA = { 1: 'おとこゆうしゃ', 2: 'おんなゆうしゃ', [GENDAI_NO]: 'げんだいのゆうしゃ' }; // 勇者選択で漢字の下に出すひらがな
 const HERO_UNLOCK = { 1: 0, 2: 10, [GENDAI_NO]: 99 }; // 勇者を選べるようになる開始Lv（現代の勇者は 魔王4体を全部たおしていることも条件）
 const SLOT_COUNT = 3;             // 仲間の人数
 const SLOT_SWITCH_MS = 80;        // スロットのキャラ切り替え間隔
@@ -278,7 +278,8 @@ const charaName = (no) => byNo.get(no)?.name || '';
 
 /* debugモード（裏技）：開始Lv99・魔王を全部たおした状態・現代の勇者が選べる状態で遊べる。
    セーブデータ（クリア回数・図鑑・ハイスコアなど）は書き換えない一時的な状態。ページを読み直すと元に戻る */
-const debug = { on: false, level: 99, allBosses: true };
+const DEBUG_LIMIT_MS = 10 * 60 * 1000; // 裏技（デバッグモード）が使える時間：発動から10分
+const debug = { on: false, level: 99, allBosses: true, until: 0, timer: 0 };
 // セーブ：debugモードのあいだは書かない
 function save(key, value) {
   if (debug.on) return;
@@ -583,6 +584,7 @@ function go(name) {
     $(`#screen-${current}`).classList.remove('active');
   }
   if (current && current !== name) SE.transition(); // 次のシーンへ：ザザザ
+  if (current === 'title' && name !== 'title') $('#title-status').textContent = '';
   current = name;
   $(`#screen-${name}`).classList.add('active');
   screens[name].enter();
@@ -721,6 +723,7 @@ const rollCrit = () => Math.random() < Math.max(0, stats().critical) / RULE.CRIT
    ========================================================= */
 screens.title = {
   enter() {
+    if (debug.on && debug.expired) { endDebug(); return; }
     loadSaved();
     $('#screen-title').classList.toggle('gendai', gendaiUnlocked());
     heroHud('title');
@@ -810,12 +813,49 @@ function startDebug(level = 99) {
   debug.on = true;
   debug.level = level;
   debug.allBosses = level >= 99;
+  debug.until = Date.now() + DEBUG_LIMIT_MS;
+  debug.expired = false;
   loadSaved();
   if (current === 'title') screens.title.enter();
   SE.levelup();
-  const st = $('#title-status');
-  st.textContent = level >= 99 ? 'うらわざ はつどう！ デバッグモード（Lv99）' : `テストモード（Lv${level}・セーブしない）`;
-  fitText(st, st);
+  clearInterval(debug.timer);
+  debug.timer = setInterval(debugTick, 250);
+  debugTick();
+}
+// のこり時間の表示（画面の左上・全画面）。時間が切れたら、遊んでいる途中ならタイトルに戻ったときに ふつうの状態へ
+function debugTick() {
+  const badge = $('#debug-timer');
+  const left = Math.max(0, debug.until - Date.now());
+  const sec = Math.ceil(left / 1000);
+  const mmss = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  const label = debug.allBosses ? 'うらわざ' : `テストLv${debug.level}`;
+  badge.hidden = false;
+  badge.textContent = left > 0 ? `${label} のこり ${mmss}` : `${label} じかんぎれ（タイトルで おわり）`;
+  if (current === 'title' && left > 0) {
+    const st = $('#title-status');
+    const msg = debug.allBosses ? 'うらわざ はつどう！ デバッグモード（Lv99）' : `テストモード（Lv${debug.level}・セーブしない）`;
+    if (st.textContent !== msg) { st.textContent = msg; fitText(st, st); }
+  }
+  if (left <= 0) {
+    debug.expired = true;
+    // ラン（勇者選択〜結果）の途中では切らない：セーブしない状態のまま最後まで遊び、タイトルに戻ったら終わる
+    if (current === 'title' || current === 'zukan') endDebug();
+  }
+}
+function endDebug() {
+  clearInterval(debug.timer);
+  debug.timer = 0;
+  debug.on = false;
+  debug.expired = false;
+  konami.step = 0;
+  $('#debug-timer').hidden = true;
+  loadSaved();
+  if (current === 'title') {
+    screens.title.enter();
+    const st = $('#title-status');
+    st.textContent = 'うらわざの じかんが おわった';
+    fitText(st, st);
+  }
 }
 
 /* タイトルロゴの白い地を透明にする */
@@ -870,7 +910,8 @@ screens.hero = {
       card.classList.toggle('locked', !open); // 未解放：影（シルエット）＋解放の条件
       card.classList.toggle('last', open && no === last);
       setSprite($('.sprite', card), no);
-      $('.hero-name', card).textContent = open ? charaName(no) : `LV${HERO_UNLOCK[no]}で解放`;
+      // 57番（東京都）は勇者選択では「現代の勇者」と出す
+      $('.hero-name', card).textContent = open ? (no === GENDAI_NO ? '現代の勇者' : charaName(no)) : `LV${HERO_UNLOCK[no]}で解放`;
       let kana = open ? (HERO_KANA[no] || '') : '？？？';
       if (!open && no === GENDAI_NO && state.playerLevel >= HERO_UNLOCK[no]) {
         const p = bossProgress();
@@ -943,7 +984,7 @@ screens.tavern = {
     $('#btn-depart').hidden = true;
     $('#tavern-bonus').hidden = true;
     $('#tavern-msg').hidden = false;
-    setMsg('#tavern-msg', 'なかまを えらんだら、\nぶきや まほうを ゲットして つよくなろう');
+    setMsg('#tavern-msg', 'なかまを えらんだら、\nぶきや まほうを ゲットして つよくなろう\n（リセットで選び直しできるよ）');
     this.updateHud();
   },
 
@@ -1820,9 +1861,10 @@ const BOSS_HIT_MS = 90;
 const isDamageMode = () => state.heroNo === GENDAI_NO;
 const METAL_BOSS_COLORS = ['赤', '青', '黄', '緑', '白', '黒', '紫']; // メタル版の弱点・耐性はこの中から毎回ランダム（銀色で色のヒントが読めないため）
 // メタル版の魔王：系統ごとに いちばん強い姿の数値（守備など）を使い、名前・絵・弱点・耐性を差し替える
+const DEBUG_METAL_FAMILY = 1;  // デバッグモードで出すメタル魔王はドラゴンキング（系統1）だけ（ほかの系統はネタバレ防止で出さない）
 function metalBoss() {
   const fams = buildBossFamilies();
-  const fam = pick(fams);
+  const fam = debug.on ? (fams.find((f) => f.family === DEBUG_METAL_FAMILY) || fams[0]) : pick(fams);
   const top = fam.forms[fam.forms.length - 1];
   const base = String(fam.forms[0].data.name).replace(/Lv\d+$/, '');
   const weak = pick(METAL_BOSS_COLORS);
@@ -2500,7 +2542,6 @@ screens.zukan = {
     $$('.zukan-tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
     $('#zukan-detail').hidden = true;
     $('#zukan-grid').classList.toggle('monster', tab === 'monster');
-    $('#zukan-boss').hidden = tab !== 'monster';
     if (tab === 'monster') this.showMonsters();
     else this.showCharas();
     $('#zukan-grid').scrollTop = 0;
@@ -2556,16 +2597,12 @@ screens.zukan = {
     const list = this.monsterList();
     const n = list.filter((m) => got.has(m.name)).length;
     $('#zukan-progress').textContent = `${n} / ${list.length}`;
-    const p = bossProgress();
-    const names = p.fams.map((x) => `${String(x.f.forms[0].data.name).replace(/Lv\d+$/, '')}${x.done ? '◎' : '－'}`).join(' ');
-    $('#zukan-boss').textContent = `まおう たいじ ${p.done} / ${p.total}　${p.done >= p.total ? '（ぜんぶ たおした！）' : ''}\n${names}`;
-    fitText($('#zukan-boss'), $('#zukan-boss'));
     const grid = $('#zukan-grid');
     grid.innerHTML = '';
     let zn = 0;
     let bn = 0;
     list.forEach((m) => {
-      const ok = got.has(m.name) || (debug.on && debug.allBosses && m.boss);
+      const ok = got.has(m.name); // デバッグモードでも ふつうの記録のまま
       const cell = document.createElement('button');
       cell.type = 'button';
       cell.className = `zukan-cell ${ok ? 'got' : 'unknown'}${m.boss ? ' boss' : ''}`;

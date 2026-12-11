@@ -7,17 +7,17 @@
   <title>クイッククエスト</title>
   <!-- ?v= は更新のたびに変える（スマホや GitHub Pages に古いファイルが残ってページと食い違うのを防ぐ）。
        CSS・JS・このファイルの画像・style.css の背景画像の ?v= をそろえて上げる。main.js の画像は main.js の ?v= を自動で使う -->
-  <link rel="stylesheet" href="style.css?v=20261211c">
+  <link rel="stylesheet" href="style.css?v=20261211d">
 </head>
 <body>
   <div id="game">
 
     <!-- 1. タイトル -->
     <section id="screen-title" class="screen">
-      <img class="title-logo" src="assets/img/quick-quest-logo-text.png?v=20261211c" alt="QUICK QUEST">
+      <img class="title-logo" src="assets/img/quick-quest-logo-text.png?v=20261211d" alt="QUICK QUEST">
       <!-- 現代の勇者が解放されたあとのタイトル：透過ロゴ＋キャッチコピー＋現代の勇者（#screen-title.gendai のときだけ出す） -->
-      <img class="title-logo2" src="assets/img/quick-quest-logo-transparent.png?v=20261211c" alt="QUICK QUEST">
-      <img class="title-gendai" src="assets/img/gendai-yusha.png?v=20261211c" alt="現代の勇者">
+      <img class="title-logo2" src="assets/img/quick-quest-logo-transparent.png?v=20261211d" alt="QUICK QUEST">
+      <img class="title-gendai" src="assets/img/gendai-yusha.png?v=20261211d" alt="現代の勇者">
       <p class="title-sub">― 1分で楽しむ昭和の王道RPG ―</p>
       <button type="button" id="btn-title-start" class="fc-button title-start">▶ スタート</button>
       <button type="button" id="btn-title-zukan" class="fc-button title-zukan">ずかん</button>
@@ -73,10 +73,11 @@
       </div>
       <div class="msg-box tavern-msg">
         <p id="tavern-msg">なかまを えらんだら、
-ぶきや まほうを ゲットして つよくなろう</p>
+ぶきや まほうを ゲットして つよくなろう
+（リセットで選び直しできるよ）</p>
         <div id="tavern-bonus" class="tavern-bonus" hidden></div>
         <button type="button" id="btn-depart" class="depart-btn" hidden>
-          <img src="assets/img/startbutton.png?v=20261211c" alt="しゅっぱつする">
+          <img src="assets/img/startbutton.png?v=20261211d" alt="しゅっぱつする">
         </button>
       </div>
     </section>
@@ -196,8 +197,6 @@
         <button type="button" class="zukan-tab" data-tab="chara">なかま</button>
         <button type="button" class="zukan-tab" data-tab="monster">モンスター</button>
       </div>
-      <!-- モンスター図鑑：魔王4体の討伐状況（現代の勇者の解放条件） -->
-      <p class="zukan-boss" id="zukan-boss" hidden></p>
       <div class="zukan-grid" id="zukan-grid"></div>
       <div class="zukan-detail" id="zukan-detail" hidden>
         <div class="fc-window zukan-card">
@@ -227,22 +226,25 @@
          黒帯そのものは各画面の背景の下の部分（style.css の --band-*）で塗る -->
     <footer id="footer" class="footer">
       <a class="melon-link" id="melon-link" href="https://note.com/melonmask" target="_blank" rel="noopener" aria-label="メロン課長の note">
-        <img src="assets/img/melon-icon-pc.png?v=20261211c" alt="メロン課長">
+        <img src="assets/img/melon-icon-pc.png?v=20261211d" alt="メロン課長">
       </a>
       <!-- 自社バナー枠（表示 320×60px、画像は 640×120）：チンチロモンスター -->
       <a class="ad-banner" id="ad-banner" href="https://goisnoun.github.io/dice-battle-v2/" target="_blank" rel="noopener" aria-label="チンチロモンスター">
-        <img src="assets/img/banner-chinchiro.png?v=20261211c" alt="チンチロモンスター" onerror="this.remove()">
+        <img src="assets/img/banner-chinchiro.png?v=20261211d" alt="チンチロモンスター" onerror="this.remove()">
         <span>チンチロモンスター</span>
       </a>
     </footer>
 
+    <!-- 裏技（デバッグモード）の のこり時間：発動中だけ、画面の左上に出す -->
+    <div id="debug-timer" class="debug-timer" hidden></div>
+
     <!-- リセットボタン：全画面の右下に常時表示（最前面） -->
     <button type="button" id="btn-reset" class="reset-btn" aria-label="リセット">
-      <img src="assets/img/reset-button.png?v=20261211c" alt="RESET">
+      <img src="assets/img/reset-button.png?v=20261211d" alt="RESET">
     </button>
 
   </div>
-  <script src="qq-data.js?v=20261211c"></script>
-  <script src="main.js?v=20261211c"></script>
+  <script src="qq-data.js?v=20261211d"></script>
+  <script src="main.js?v=20261211d"></script>
 </body>
 </html>
