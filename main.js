@@ -152,10 +152,18 @@ const sound = {
   ctx: null,
   on: localStorage.getItem(LS_SOUND) !== 'off',
   unlock() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    try { this.ctx = new AC(); } catch (e) { this.ctx = null; }
+    try { this.ctx = new AC(); } catch (e) { this.ctx = null; return; }
+    // iPhone（Safari）は 操作の中で一度音を鳴らさないと出ないことがあるので、無音を1回鳴らす
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.ctx.createBuffer(1, 1, 22050);
+      src.connect(this.ctx.destination);
+      src.start(0);
+    } catch (e) { /* 鳴らせなくても続ける */ }
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   },
   setOn(on) {
     this.on = on;
@@ -248,7 +256,7 @@ const SE = {
   konami(step) { sound.tone(523 * Math.pow(2, step / 12 * 2), 0.07); },
 };
 // 最初のタップで音を使えるようにする（iOS などは操作の中でしか音を出し始められない）
-window.addEventListener('pointerdown', () => sound.unlock(), { capture: true });
+['pointerdown', 'touchend', 'click', 'keydown'].forEach((t) => window.addEventListener(t, () => sound.unlock(), { capture: true }));
 // ふつうのボタンを押したときのタップ音（自分の音を持つボタン・攻撃の操作は除く）
 const SE_TAP_SKIP = '.slot, #btn-depart, #btn-nuke, #boss-window, #orb, #btn-sound';
 window.addEventListener('click', (e) => {
@@ -721,19 +729,30 @@ screens.title = {
 
 /* 7. 裏技：タイトル画面で スワイプ 上・上・下・下・左・右・左・右 ＋ タップ2回（コナミコマンドのスマホ版）→ debugモード */
 const KONAMI = ['U', 'U', 'D', 'D', 'L', 'R', 'L', 'R', 'T', 'T'];
-const KONAMI_SWIPE_MIN = 0.03;   // スワイプとみなす最小の距離（画面幅に対する割合）。これより短い動きはタップ
+const KONAMI_SWIPE_MIN = 0.04;   // スワイプとみなす最小の距離（画面幅に対する割合）。これより短い動きはタップ
 const konami = { step: 0 };      // いくつ目まで合っているか（RESET ボタンでも 0 に戻す）
 function setupKonami() {
   const el = $('#screen-title');
   let start = null;
+  let last = null;
   el.addEventListener('pointerdown', (e) => {
     if (current !== 'title' || !e.isPrimary) return;
     start = { x: e.clientX, y: e.clientY, onButton: !!e.target.closest('button') };
+    last = { x: e.clientX, y: e.clientY };
+    titleTrail.add(e.clientX, e.clientY, true);
   });
-  el.addEventListener('pointerup', (e) => {
+  el.addEventListener('pointermove', (e) => {
+    if (!start || !e.isPrimary) return;
+    last = { x: e.clientX, y: e.clientY };
+    titleTrail.add(e.clientX, e.clientY, false);
+  });
+  // ブラウザがスワイプを途中で取り上げたとき（pointercancel）も、最後に指があった位置で判定する
+  const finish = (e) => {
     if (!start || current !== 'title') return;
-    const dx = e.clientX - start.x;
-    const dy = e.clientY - start.y;
+    const endX = e.type === 'pointercancel' ? last.x : e.clientX;
+    const endY = e.type === 'pointercancel' ? last.y : e.clientY;
+    const dx = endX - start.x;
+    const dy = endY - start.y;
     const min = el.getBoundingClientRect().width * KONAMI_SWIPE_MIN;
     let k = null;
     // 方向は 縦と横の 大きいほうに丸める
@@ -745,9 +764,48 @@ function setupKonami() {
     SE.konami(konami.step);
     konami.step += 1;
     if (konami.step >= KONAMI.length) { konami.step = 0; startDebug(99); }
-  });
+  };
+  el.addEventListener('pointerup', finish);
+  el.addEventListener('pointercancel', finish);
 }
 // level 99：開始Lv99＋魔王全討伐＋現代の勇者解放（裏技・?debug=99）／level 1：開始Lv1・未解放のまま（?debug=1）
+/* タイトルのスワイプの軌跡：ザコ戦（drawTrail）と同じ、光る線が細くなって消える */
+const titleTrail = {
+  pts: [],
+  raf: 0,
+  last: 0,
+  add(clientX, clientY, start) {
+    const c = $('#title-trail');
+    const r = c.getBoundingClientRect();
+    this.pts.push({ x: ((clientX - r.left) / r.width) * 1080, y: ((clientY - r.top) / r.width) * 1080, t: 0, start });
+    if (!this.raf) { this.last = performance.now(); this.raf = requestAnimationFrame((n) => this.tick(n)); }
+  },
+  tick(now) {
+    const dt = Math.min((now - this.last) / 1000, 0.05);
+    this.last = now;
+    const cx = $('#title-trail').getContext('2d');
+    const c = cx.canvas;
+    cx.clearRect(0, 0, c.width, c.height);
+    this.pts.forEach((p) => { p.t += dt; });
+    this.pts = this.pts.filter((p) => p.t < SWIPE.TRAIL_SEC);
+    const k = c.width / 1080;
+    cx.lineCap = 'round';
+    cx.lineJoin = 'round';
+    for (let i = 1; i < this.pts.length; i++) {
+      const a = this.pts[i - 1];
+      const b = this.pts[i];
+      if (b.start) continue;
+      const life = 1 - b.t / SWIPE.TRAIL_SEC;
+      cx.strokeStyle = `rgba(255, 250, 200, ${life})`;
+      cx.lineWidth = 26 * k * life + 4 * k;
+      cx.beginPath();
+      cx.moveTo(a.x * k, a.y * k);
+      cx.lineTo(b.x * k, b.y * k);
+      cx.stroke();
+    }
+    this.raf = this.pts.length ? requestAnimationFrame((n) => this.tick(n)) : 0;
+  },
+};
 function startDebug(level = 99) {
   debug.on = true;
   debug.level = level;
