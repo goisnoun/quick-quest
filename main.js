@@ -2435,25 +2435,19 @@ function shareText(score, best, party, damage = null, bestDamage = null) {
   return `1分で終わる昭和の王道RPG風ゲーム「クイッククエスト」のスコア　${score.toLocaleString()}　！（ハイスコア${best.toLocaleString()}）　${dmg}クリアしたパーティー（${party.map(charaName).join('・')}）　#クイッククエスト　${SHARE.GAME_URL}`;
 }
 
-// ---- GA4 ----（本IDが来たら、ここだけ差し替える）
-const GA_MEASUREMENT_ID = 'G-XXXXXXX';
+// ---- 計測（Google タグ マネージャー GTM-NG2BD37Z。タグ本体は index.html の <head>）----
+// GA4 の設定は GTM 側で行う。ゲームのできごとは dataLayer に { event: 名前, ...パラメーター } で送る
+// （GTM で「カスタム イベント」トリガー ＋ GA4 イベントタグを作ると GA4 に届く）。
+// 裏技・テストモード（debug）の遊びは集計を汚さないよう送らない
 const analytics = {
   enabled: false,
   init() {
-    if (!/^G-[A-Z0-9]+$/.test(GA_MEASUREMENT_ID) || GA_MEASUREMENT_ID === 'G-XXXXXXX') return;
     window.dataLayer = window.dataLayer || [];
-    window.gtag = function gtag() { window.dataLayer.push(arguments); };
-    window.gtag('js', new Date());
-    window.gtag('config', GA_MEASUREMENT_ID);
-    const tag = document.createElement('script');
-    tag.async = true;
-    tag.src = `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`;
-    document.head.appendChild(tag);
     this.enabled = true;
   },
   event(name, params = {}) {
-    if (this.enabled) window.gtag('event', name, params);
-    else console.info('[GA4 仮]', name, params);
+    if (!this.enabled || debug.on) { console.info('[計測 送らない]', name, params); return; }
+    window.dataLayer.push({ event: name, ...params });
   },
 };
 
