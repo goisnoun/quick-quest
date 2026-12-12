@@ -251,6 +251,7 @@ const SE = {
   clear() { sound.seq([523, 523, 523, 698, 880, 0, 784, 1047], 0.11); },
   wipe() { sound.seq([392, 330, 262, 196, 131], 0.16, { type: 'triangle' }); },
   slotStop() { sound.tone(1047, 0.05); sound.tone(1568, 0.08, { at: 0.05 }); },
+  slotTick() { sound.tone(1319, 0.025, { vol: 0.5 }); },
   depart() { sound.seq([659, 784, 988], 0.07); },
   // 裏技の入力が1つ合うたびに：だんだん高くなる ピッ
   konami(step) { sound.tone(523 * Math.pow(2, step / 12 * 2), 0.07); },
@@ -1909,7 +1910,10 @@ const SUPER_SHOW_MS = 1600;
 const SUPER_HIT_AT = 0.6;          // 大魔法の演出のうち、ダメージが入る時点（SUPER_SHOW_MS に対する割合）
 const SUPER_DMG_TEXT_MS = 1200;    // ダメージ数字・「じゃくてんだ！」の表示の長さ（style.css の .dmg.weak / .dmg.verdict と同じ）
 const SUPER_RESUME_PAD_MS = 500;   // 表示が消えてから 制限時間が動き出すまでの すきま
-const SUPER_COUNTDOWN_SEC = 3;  // 玉をタップしてから色を判定するまでの秒数（0 になった瞬間の映像で判定）
+const SUPER_COUNTDOWN_SEC = 3;
+// カメラが使えないときは、カウントダウンのあいだ玉の色がスロットのように変わり、0 で止まった色の大魔法になる（色はランダム）
+const SUPER_SLOT_FIRST_MS = 70;    // スロットの最初の切り替え間隔（だんだん遅くなる）
+const SUPER_SLOT_SLOWDOWN = 1.12;  // 1回ごとに間隔をこの倍率でのばす  // 玉をタップしてから色を判定するまでの秒数（0 になった瞬間の映像で判定）
 // ひかりの玉（1080基準）。魔王戦は3段：上段＝魔王（〜1075）／中段＝ひかりの玉／下段＝メッセージ（1480〜）。
 // 玉は中段の中央。直径は画面幅の約1/3
 const ORB = { size: 360, centerY: 1250, ring: 20 };
@@ -2049,6 +2053,7 @@ screens.boss = {
     const orb = $('#orb');
     setOrbVars($('#screen-boss'));
     orb.classList.remove('full', 'no-camera');
+    this.resetSlot();
     this.updateSuperGauge();
 
     phase.on($('#boss-window'), 'pointerdown', (e) => { if (e.isPrimary) this.attack(e); }); // 2本目以降の指は無視
@@ -2182,7 +2187,9 @@ screens.boss = {
     this.superGauge = 0;
     this.updateSuperGauge();
     const cd = $('#orb-countdown');
-    setMsg('#boss-msg', 'ひかりの玉に いろを うつして ねらえ！');
+    const useCamera = !!(this.camera && $('#orb-video').videoWidth);
+    setMsg('#boss-msg', useCamera ? 'ひかりの玉に いろを うつして ねらえ！' : 'ひかりの玉の いろが まわる…\nじゃくてんの いろで とまれ！');
+    if (!useCamera) this.spinSlot();
     for (let n = SUPER_COUNTDOWN_SEC; n >= 1; n--) {
       phase.later((SUPER_COUNTDOWN_SEC - n) * 1000, () => {
         SE.orbTick();
@@ -2197,12 +2204,46 @@ screens.boss = {
     });
   },
 
+  // カメラなしのスロット：ELEMENTS の色を順に見せ、カウントダウンの終わりで止める。止まる色は 最初にランダムで決めておく
+  spinSlot() {
+    const keys = Object.keys(ELEMENTS);
+    this.slotKey = pick(keys);
+    const fb = $('#orb-fallback');
+    fb.classList.add('slot');
+    const show = (k) => {
+      fb.style.background = `radial-gradient(circle at 35% 30%, #fff8, ${ELEMENTS[k].css} 70%)`;
+      fb.textContent = ELEMENTS[k].color;
+    };
+    const end = SUPER_COUNTDOWN_SEC * 1000 - 150;
+    let t = 0;
+    let gap = SUPER_SLOT_FIRST_MS;
+    let i = rand(keys.length);
+    while (t + gap < end) {
+      const k = keys[i % keys.length];
+      phase.later(t, () => { show(k); SE.slotTick(); });
+      t += gap;
+      gap *= SUPER_SLOT_SLOWDOWN;
+      i += 1;
+    }
+    phase.later(end, () => { show(this.slotKey); SE.slotStop(); });
+  },
+  resetSlot() {
+    const fb = $('#orb-fallback');
+    fb.classList.remove('slot');
+    fb.style.background = '';
+    fb.innerHTML = 'だい<br>まほう';
+    this.slotKey = null;
+  },
+
   castSuper() {
     let info = FALLBACK_SUPER;
     let key = null;
     const video = $('#orb-video');
     if (this.camera && video.videoWidth) {
       key = classifyColor(this.grabFrame(video));
+      info = ELEMENTS[key];
+    } else if (this.slotKey) {
+      key = this.slotKey; // カメラなし：スロットで止まった色
       info = ELEMENTS[key];
     }
     const result = this.magicDamage(key);
@@ -2233,7 +2274,7 @@ screens.boss = {
       setMsg('#boss-msg', `${verdict}\n${result.dmg} の ダメージ！`);
       if (result.dmg > 0) this.damage(result.dmg, result.tag === 'weak');
     });
-    phase.later(SUPER_SHOW_MS, () => banner.remove());
+    phase.later(SUPER_SHOW_MS, () => { banner.remove(); this.resetSlot(); });
     // 制限時間の再開は、大魔法の演出とダメージ表示が全部終わってから（それまでタイマーは止まったまま）
     phase.later(Math.max(SUPER_SHOW_MS, SUPER_SHOW_MS * SUPER_HIT_AT + SUPER_DMG_TEXT_MS) + SUPER_RESUME_PAD_MS, () => {
       this.superBusy = false;
