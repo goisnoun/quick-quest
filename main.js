@@ -1335,8 +1335,11 @@ const ZAKO_MAX_ON_SCREEN = 4;   // 画面に同時に出ている敵の数（最
 const ZAKO_REFILL = { BASE: 0.8, SPEED_DIV: 50 };
 // ザコの HP は 開始Lv で増える：HP ×（1 ＋ 開始Lv ÷ HP_LEVEL_DIV）
 const ZAKO_HP_LEVEL_DIV = 20;
-const ZAKO_POWERUP_MS = 1200;    // ザコ戦の最後に「ちからが みなぎる！」を見せる時間
-const ZAKO_ROCK_MAX = 1;         // びっくり岩の仲間（上位種を含む）は画面に同時にこの数まで
+const ZAKO_ROCK_MAX = 1;
+const LV_POPUP_MERGE_MS = 700;   // この時間内に続けてレベルが動いたら、同じ枠の数字を足す
+// フラスコンの大きさは HP で2種類：データの HP がこの値より低いフラスコンは 小さく（ZAKO_SMALL_SCALE 倍）、それ以上は いまの大きさ
+const ZAKO_SMALL_HP = 20;
+const ZAKO_SMALL_SCALE = 0.5;         // びっくり岩の仲間（上位種を含む）は画面に同時にこの数まで
 const ZAKO_SIZE = 220;
 // ヒット反応（一撃で倒せなかったとき）：白く光る＋揺れる＋少しノックバック。被弾画像がある敵はそのあいだ切り替える
 const ZAKO_HIT = {
@@ -1495,16 +1498,14 @@ screens.zako = {
         this.trail = [];
         this.drawTrail(0);
         // 上がったレベルの分、攻撃・魔法がここでまとめて上がる
-        const up = applyLevelUps();
-        if (up > 0) {
+        // （表示は出さず、HUD の AP・MP だけ上がる）
+        if (applyLevelUps() > 0) {
           refreshHud('zako');
           bumpHud('zako', 'ap');
           bumpHud('zako', 'mp');
-          showBanner('#zako-banner', `ちからが みなぎる！<small>こうげき・まほう +${up}</small>`);
-          SE.levelup();
         }
         $('#zako-dark').classList.add('on'); // 暗転してから魔王戦へ
-        phase.later(ZAKO_DARK_MS + (up > 0 ? ZAKO_POWERUP_MS : 0), () => go('boss'));
+        phase.later(ZAKO_DARK_MS, () => go('boss'));
         return false;
       }
       return true;
@@ -1548,7 +1549,9 @@ screens.zako = {
   spawn(i) {
     const look = this.pickLook();
     const data = zakoData(look.name);
-    const size = look.size || ZAKO_SIZE;
+    // フラスコン（メタル以外）は HP が低いと小さい
+    const small = /^フラスコン/.test(look.name) && num(data.hp) < ZAKO_SMALL_HP;
+    const size = (look.size || ZAKO_SIZE) * (small ? ZAKO_SMALL_SCALE : 1);
     const half = size / 2;
     const W = 1080;
     const H = ZAKO_ARENA_H;
@@ -1700,22 +1703,49 @@ screens.zako = {
     // 倒した敵の levelup を経験値として加算（EXP_PER_LEVEL 点で1レベル。マイナスは経験値から引く）
     const pts = num(enemy.data.levelup);
     const moved = gainHeroExp(pts);
-    const r = this.arena.getBoundingClientRect();
-    const ty = (enemy.y / ZAKO_ARENA_H) * r.height - 30;
-    if (pts) floatText(this.arena, enemy.x, ty, `LV ${pts > 0 ? '+' : ''}${pts}`, pts > 0 ? 'exp' : 'down');
+    // レベルの増減は 宝箱と同じ枠（.popup）で出す。続けて倒したときは 同じ枠の数字を足していく
+    if (moved > 0) this.levelPopup(enemy, enemy.metal ? `${enemy.data.name}を たおした！` : 'レベルアップ！', moved);
+    else if (moved < 0) this.levelPopup(enemy, 'じばくした！', moved);
     // 倒したとき：剣の攻撃音 ＋ レベルアップ音（全体まほうで倒したときは まほうの音だけ）
     if (!byNuke) SE.slash();
     if (moved > 0) SE.levelup(byNuke ? 0.5 : 0.12);
     else if (pts < 0) SE.leveldown();
-    if (enemy.metal) showBanner('#zako-event', `${enemy.data.name}を たおした！<small>レベル +${moved}</small>`);
-    else if (moved < 0) showBanner('#zako-event', `じばくした！<small>レベルが ${-moved} さがった…</small>`);
-    else if (pts < 0) showBanner('#zako-event', `じばくした！<small>けいけんちが ${-pts} へった…</small>`);
-    else if (moved > 0) showBanner('#zako-event', `レベルアップ！<small>Lv ${state.heroLevel}</small>`);
+    if (pts < 0 && moved === 0) showBanner('#zako-event', `じばくした！<small>けいけんちが ${-pts} へった…</small>`);
     if (moved) {
       refreshHud('zako'); // LV だけ変わる（攻撃・魔法はザコ戦のあと）
       bumpHud('zako', 'lv');
     }
     this.updateStats();
+  },
+
+  // 「レベルアップ！／LV+●」の枠：宝箱フェーズの showPopup と同じ（左右 262 の位置、敵の高さ、同じ文字の大きさ）
+  levelPopup(enemy, title, moved) {
+    const now = performance.now();
+    const last = this.lvPop;
+    const side = enemy.x < 540 ? 'L' : 'R';
+    // 0.7秒以内に同じ見出しなら、前の枠の数字を足して出し直す（連続で倒したときに枠が重ならないように）
+    if (last && last.el.isConnected && last.title === title && now - last.t < LV_POPUP_MERGE_MS) {
+      last.moved += moved;
+      last.t = now;
+      last.el.lastChild.textContent = `LV${last.moved > 0 ? '+' : ''}${last.moved}`;
+      last.el.style.animation = 'none';
+      void last.el.offsetWidth;
+      last.el.style.animation = '';
+      return;
+    }
+    if (last && last.el.isConnected) last.el.remove(); // 枠は1つだけ（見出しがちがうときは 前の枠を消して出し直す）
+    const pop = document.createElement('div');
+    pop.className = 'popup zako-popup';
+    const px = side === 'L' ? 262 : 1080 - 262;
+    pop.style.left = `${(px / 1080) * 100}%`;
+    pop.style.top = `${(Math.min(Math.max(enemy.y, 80), ZAKO_ARENA_H - 80) / ZAKO_ARENA_H) * 100}%`;
+    pop.innerHTML = '<span></span><br><b></b>';
+    pop.firstChild.textContent = title;
+    pop.lastChild.textContent = `LV${moved > 0 ? '+' : ''}${moved}`;
+    pop.addEventListener('animationend', () => pop.remove());
+    this.arena.appendChild(pop);
+    fitText(pop, pop);
+    this.lvPop = { el: pop, title, moved, t: now };
   },
 
   // 倒せなかった敵が消える（経験値は入らない）
@@ -1994,6 +2024,7 @@ screens.boss = {
     this.timeLeft = BOSS_SECONDS;
     this.running = false;
     this.superBusy = false;
+    this.waitTap = false;
     this.done = false;
     this.superGauge = 0;
     this.comboBonus = state.maxCombo * RULE.COMBO_MAGIC_BONUS;
@@ -2073,7 +2104,7 @@ screens.boss = {
       setMsg('#boss-msg', 'れんだで こうげき！\nゲージが たまったら ひかりの玉を タップ！');
       phase.loop((dt) => {
         if (this.done) return false;
-        if (!this.superBusy) this.timeLeft = Math.max(0, this.timeLeft - dt);
+        if (!this.superBusy && !this.waitTap) this.timeLeft = Math.max(0, this.timeLeft - dt);
         this.updateCount();
         if (this.timeLeft <= 0) { this.finish(false); return false; }
         return true;
@@ -2115,6 +2146,11 @@ screens.boss = {
   // 連打：ダメージ ＝ 攻撃合計 − 魔王の攻撃守備（最低1）。'無効' なら「きかない！」で0
   attack(e) {
     if (!this.running || this.done || this.superBusy) return;
+    // 大魔法のあと止まっている制限時間は、この タップで 動きだす
+    if (this.waitTap) {
+      this.waitTap = false;
+      $('.boss-count').classList.remove('paused');
+    }
     const def = readDef(this.data.defAttack);
     const r = $('#screen-boss').getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * 1080;
@@ -2278,8 +2314,8 @@ screens.boss = {
     // 制限時間の再開は、大魔法の演出とダメージ表示が全部終わってから（それまでタイマーは止まったまま）
     phase.later(Math.max(SUPER_SHOW_MS, SUPER_SHOW_MS * SUPER_HIT_AT + SUPER_DMG_TEXT_MS) + SUPER_RESUME_PAD_MS, () => {
       this.superBusy = false;
-      $('.boss-count').classList.remove('paused');
-      if (!this.done) setMsg('#boss-msg', 'れんだで こうげき！');
+      this.waitTap = true; // 制限時間は 止めたまま。魔王をタップしたら動きだす
+      if (!this.done) setMsg('#boss-msg', 'まおうを タップして\nこうげき さいかい！');
     });
   },
 
