@@ -1064,7 +1064,7 @@ const FIELD = {
   PARTY_MARGIN: 2,
   BOX: 180,         // 宝箱の描画サイズ（絵の見える部分は約7割＝126。キャラ 150 より小さい）
   HIT_PAD: 36,
-  BOX_INTERVAL: 1.6,     // 宝箱が出る基本の間隔（秒）。実際は BOX_INTERVAL ÷（1 ＋ 運合計 ÷ BOX_LUCK_DIV）
+  BOX_INTERVAL: 0.8,     // 宝箱が出る基本の間隔（秒）。実際は BOX_INTERVAL ÷（1 ＋ 運合計 ÷ BOX_LUCK_DIV）
   BOX_LUCK_DIV: 50,      // 運が高いほど間隔が短くなり、宝箱が多く出る
   BOX_MAX_ON_SCREEN: 7,  // 画面に同時に出ている宝箱の上限（重なりすぎないように）
   BOX_X_APART: 190,
@@ -1337,9 +1337,10 @@ const ZAKO_REFILL = { BASE: 0.8, SPEED_DIV: 50 };
 const ZAKO_HP_LEVEL_DIV = 20;
 const ZAKO_ROCK_MAX = 1;
 const LV_POPUP_MERGE_MS = 700;   // この時間内に続けてレベルが動いたら、同じ枠の数字を足す
-// フラスコンの大きさは HP で2種類：データの HP がこの値より低いフラスコンは 小さく（ZAKO_SMALL_SCALE 倍）、それ以上は いまの大きさ
-const ZAKO_SMALL_HP = 20;
-const ZAKO_SMALL_SCALE = 0.5;         // びっくり岩の仲間（上位種を含む）は画面に同時にこの数まで
+// フラスコンの大きさは2種類：でてくるLv がこの値より低いフラスコン（フラスコン・ダイ・エコ・ギャル）は 小さく（ZAKO_SMALL_SCALE 倍）、
+// 上位種（フラスコンLv20／40／60）は いまの大きさ。メタルフラスコンは対象外
+const ZAKO_SMALL_BELOW_LV = 20;
+const ZAKO_SMALL_SCALE = 0.7;         // びっくり岩の仲間（上位種を含む）は画面に同時にこの数まで
 const ZAKO_SIZE = 220;
 // ヒット反応（一撃で倒せなかったとき）：白く光る＋揺れる＋少しノックバック。被弾画像がある敵はそのあいだ切り替える
 const ZAKO_HIT = {
@@ -1549,8 +1550,8 @@ screens.zako = {
   spawn(i) {
     const look = this.pickLook();
     const data = zakoData(look.name);
-    // フラスコン（メタル以外）は HP が低いと小さい
-    const small = /^フラスコン/.test(look.name) && num(data.hp) < ZAKO_SMALL_HP;
+    // フラスコン（メタル以外）の 下位種は小さい
+    const small = /^フラスコン/.test(look.name) && appearLv(data) < ZAKO_SMALL_BELOW_LV;
     const size = (look.size || ZAKO_SIZE) * (small ? ZAKO_SMALL_SCALE : 1);
     const half = size / 2;
     const W = 1080;
