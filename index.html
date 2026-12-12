@@ -7,20 +7,21 @@
   <title>クイッククエスト</title>
   <!-- ?v= は更新のたびに変える（スマホや GitHub Pages に古いファイルが残ってページと食い違うのを防ぐ）。
        CSS・JS・このファイルの画像・style.css の背景画像の ?v= をそろえて上げる。main.js の画像は main.js の ?v= を自動で使う -->
-  <link rel="stylesheet" href="style.css?v=20261212a">
+  <link rel="stylesheet" href="style.css?v=20261212b">
 </head>
 <body>
   <div id="game">
 
     <!-- 1. タイトル -->
     <section id="screen-title" class="screen">
-      <img class="title-logo" src="assets/img/quick-quest-logo-text.png?v=20261212a" alt="QUICK QUEST">
+      <img class="title-logo" src="assets/img/quick-quest-logo-text.png?v=20261212b" alt="QUICK QUEST">
       <!-- 現代の勇者が解放されたあとのタイトル：透過ロゴ＋キャッチコピー＋現代の勇者（#screen-title.gendai のときだけ出す） -->
-      <img class="title-logo2" src="assets/img/quick-quest-logo-transparent.png?v=20261212a" alt="QUICK QUEST">
-      <img class="title-gendai" src="assets/img/gendai-yusha.png?v=20261212a" alt="現代の勇者">
+      <img class="title-logo2" src="assets/img/quick-quest-logo-transparent.png?v=20261212b" alt="QUICK QUEST">
+      <img class="title-gendai" src="assets/img/gendai-yusha.png?v=20261212b" alt="現代の勇者">
       <p class="title-sub">― 1分で楽しむ昭和の王道RPG ―</p>
       <button type="button" id="btn-title-start" class="fc-button title-start">▶ スタート</button>
       <button type="button" id="btn-title-zukan" class="fc-button title-zukan">ずかん</button>
+      <button type="button" id="btn-title-howto" class="fc-button title-howto">あそびかた</button>
       <!-- 効果音の ON/OFF（タップで切り替え。設定は次回も残る） -->
       <button type="button" id="btn-sound" class="sound-btn" aria-label="おとの きりかえ">おと：ON</button>
       <p id="title-status" class="title-status"></p>
@@ -77,7 +78,7 @@
 （リセットで選び直しできるよ）</p>
         <div id="tavern-bonus" class="tavern-bonus" hidden></div>
         <button type="button" id="btn-depart" class="depart-btn" hidden>
-          <img src="assets/img/startbutton.png?v=20261212a" alt="しゅっぱつする">
+          <img src="assets/img/startbutton.png?v=20261212b" alt="しゅっぱつする">
         </button>
       </div>
     </section>
@@ -185,6 +186,12 @@
       </div>
     </section>
 
+    <!-- あそびかた：1枚絵（how-to-play.png 1080×1640）をヘッダーとフッターのあいだに出す -->
+    <section id="screen-howto" class="screen">
+      <img class="howto-img" src="assets/img/how-to-play.png?v=20261212b" alt="あそびかた：1. なかまあつめ 2. ぶきとまほうげっと 3. れべるあげ 4. まおうにちょうせん">
+      <button type="button" id="btn-howto-back" class="zukan-back howto-back">もどる</button>
+    </section>
+
     <!-- 8. ずかん -->
     <section id="screen-zukan" class="screen">
       <div class="fc-window zukan-head">
@@ -226,12 +233,12 @@
          黒帯そのものは各画面の背景の下の部分（style.css の --band-*）で塗る -->
     <footer id="footer" class="footer">
       <a class="melon-link" id="melon-link" href="https://note.com/melonmask" target="_blank" rel="noopener" aria-label="メロン課長の note">
-        <img src="assets/img/melon-icon-pc.png?v=20261212a" alt="メロン課長">
+        <img src="assets/img/melon-icon-pc.png?v=20261212b" alt="メロン課長">
       </a>
-      <!-- 自社バナー枠（表示 320×60px、画像は 640×120）：チンチロモンスター -->
-      <a class="ad-banner" id="ad-banner" href="https://goisnoun.github.io/dice-battle-v2/" target="_blank" rel="noopener" aria-label="チンチロモンスター">
-        <img src="assets/img/banner-chinchiro.png?v=20261212a" alt="チンチロモンスター" onerror="this.remove()">
-        <span>チンチロモンスター</span>
+      <!-- 自社バナー枠（表示 320×60px、画像は 640×120）：メロン課長の吹き出し。画像とタップ先は main.js の FOOTER_BANNER で差し替える -->
+      <a class="ad-banner" id="ad-banner" href="https://note.com/melonmask" target="_blank" rel="noopener" aria-label="詳しくはこちらの記事にあるっす！">
+        <img src="assets/img/banner-bubble.png?v=20261212b" alt="詳しくはこちらの記事にあるっす！" onerror="this.remove()">
+        <span>詳しくはこちらの記事にあるっす！</span>
       </a>
     </footer>
 
@@ -240,11 +247,11 @@
 
     <!-- リセットボタン：全画面の右下に常時表示（最前面） -->
     <button type="button" id="btn-reset" class="reset-btn" aria-label="リセット">
-      <img src="assets/img/reset-button.png?v=20261212a" alt="RESET">
+      <img src="assets/img/reset-button.png?v=20261212b" alt="RESET">
     </button>
 
   </div>
-  <script src="qq-data.js?v=20261212a"></script>
-  <script src="main.js?v=20261212a"></script>
+  <script src="qq-data.js?v=20261212b"></script>
+  <script src="main.js?v=20261212b"></script>
 </body>
 </html>

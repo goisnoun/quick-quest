@@ -207,3 +207,6 @@
 | タイトル（裏技終了） | うらわざの じかんが おわった | 10分たってタイトルに戻ったとき | `main.js` endDebug |
 | 酒場（下の窓・3行目） | （リセットで選び直しできるよ） | ルーレット中 | `main.js` tavern |
 | 魔王戦（カメラなし） | ひかりの玉の いろが まわる…／じゃくてんの いろで とまれ！（玉の中に色の名前：あお・あか・きいろ・みどり・むらさき・しろ・くろ） | カメラが使えないときに玉をタップ | `main.js` fireSuper / spinSlot |
+| ボタン | あそびかた | タイトル | `index.html` #btn-title-howto |
+| あそびかた画面 | （1枚絵 how-to-play.png）／もどる | あそびかたを押したとき | `index.html` #screen-howto |
+| バナー | 詳しくはこちらの記事にあるっす！（画像。タップ先は main.js の FOOTER_BANNER.URL） | いつも（フッター） | `index.html` #ad-banner |

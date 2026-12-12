@@ -2409,6 +2409,21 @@ function bonusSize(b) {
 const bonusScore = (b) => SCORE.PARTY_BONUS[bonusSize(b)] || 0;
 
 // SNSへ公開（テキストのみ）
+/* フッターのバナー（メロン課長の吹き出し「詳しくはこちらの記事にあるっす！」）。
+   URL は記事ができたら ここだけ差し替える（今は仮でメロン課長の note のトップ） */
+const FOOTER_BANNER = {
+  URL: 'https://note.com/melonmask',
+  IMG: 'assets/img/banner-bubble.png',
+  ALT: '詳しくはこちらの記事にあるっす！',
+};
+function setupFooterBanner() {
+  const a = $('#ad-banner');
+  a.href = FOOTER_BANNER.URL;
+  a.setAttribute('aria-label', FOOTER_BANNER.ALT);
+  const img = $('img', a);
+  if (img) { img.src = asset(FOOTER_BANNER.IMG); img.alt = FOOTER_BANNER.ALT; }
+}
+
 const SHARE = {
   GAME_URL: 'https://goisnoun.github.io/quick-quest/',
   X_URL: 'https://twitter.com/intent/tweet',
@@ -2568,6 +2583,14 @@ screens.result = {
 /* =========================================================
    8. ずかん
    ========================================================= */
+/* あそびかた：1枚絵を見せるだけ。もどるでタイトルへ */
+screens.howto = {
+  enter() {
+    heroHud('howto');
+    phase.on($('#btn-howto-back'), 'click', () => go('title'));
+  },
+};
+
 screens.zukan = {
   tab: 'chara',
   enter() {
@@ -2780,6 +2803,8 @@ async function boot() {
     go('hero');
   });
   zukanBtn.addEventListener('click', () => go('zukan'));
+  $('#btn-title-howto').addEventListener('click', () => go('howto'));
+  setupFooterBanner();
   setupKonami();
   // テスト用：URL に ?debug=99（Lv99・全部解放）／?debug=1（Lv1・未解放）を付けても debugモード
   const dbg = new URLSearchParams(location.search).get('debug');
