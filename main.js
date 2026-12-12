@@ -96,7 +96,9 @@ const RULE = {
   // （仕様は「未満」だが、Lv1 で levellock 1 の職業が出ないと仲間がいなくなるため「以下」で判定）
   UNLOCK_INCLUSIVE: true,
   LEVEL_MIN: 1,
-  LEVEL_MAX: 99,
+  // レベルの上限：中身は 99 をこえても上がり続ける（パラメーターも上がる）。表示は LEVEL_SHOW_MAX をこえたら「99+」
+  LEVEL_MAX: 9999,
+  LEVEL_SHOW_MAX: 99,
   // 道中のレベルアップ 1 あたりの上昇（そのラン中のみ・勇者だけ。仲間のパラメーターは増えない）
   LEVELUP_ATTACK: 1,
   LEVELUP_MAGIC: 1,
@@ -592,9 +594,11 @@ function go(name) {
 }
 
 /* HUD（LV / こうげき / MP）：全画面共通のヘッダー #hud に出す（screenId は呼び出し側の目印として残す） */
+// レベルの表示：99 をこえたら「99+」
+const lvText = (lv) => (lv > RULE.LEVEL_SHOW_MAX ? `${RULE.LEVEL_SHOW_MAX}+` : String(lv));
 function setHud(screenId, { lv, ap, mp }) {
   const root = $('#hud');
-  if (lv !== undefined) $('[data-hud="lv"]', root).textContent = lv;
+  if (lv !== undefined) $('[data-hud="lv"]', root).textContent = lvText(lv);
   if (ap !== undefined) $('[data-hud="ap"]', root).textContent = ap;
   if (mp !== undefined) $('[data-hud="mp"]', root).textContent = mp;
 }
@@ -1335,12 +1339,12 @@ const ZAKO_MAX_ON_SCREEN = 4;   // 画面に同時に出ている敵の数（最
 const ZAKO_REFILL = { BASE: 0.8, SPEED_DIV: 50 };
 // ザコの HP は 開始Lv で増える：HP ×（1 ＋ 開始Lv ÷ HP_LEVEL_DIV）
 const ZAKO_HP_LEVEL_DIV = 20;
-const ZAKO_ROCK_MAX = 1;
+const ZAKO_ROCK_MAX = 1;         // びっくり岩の仲間（上位種を含む）は画面に同時にこの数まで
 const LV_POPUP_MERGE_MS = 700;   // この時間内に続けてレベルが動いたら、同じ枠の数字を足す
 // フラスコンの大きさは2種類：でてくるLv がこの値より低いフラスコン（フラスコン・ダイ・エコ・ギャル）は 小さく（ZAKO_SMALL_SCALE 倍）、
 // 上位種（フラスコンLv20／40／60）は いまの大きさ。メタルフラスコンは対象外
 const ZAKO_SMALL_BELOW_LV = 20;
-const ZAKO_SMALL_SCALE = 0.7;         // びっくり岩の仲間（上位種を含む）は画面に同時にこの数まで
+const ZAKO_SMALL_SCALE = 0.7;
 const ZAKO_SIZE = 220;
 // ヒット反応（一撃で倒せなかったとき）：白く光る＋揺れる＋少しノックバック。被弾画像がある敵はそのあいだ切り替える
 const ZAKO_HIT = {
@@ -1905,9 +1909,9 @@ function metalBoss() {
   return { fam, form: { ...top, data, colorName: '' } };
 }   // 開始Lvがこの値以下のあいだ、魔王戦で玉の左に弱点（◎）、右に耐性（×）を色と属性のアイコンで出す
 // 弱点・耐性の表示：データの色名 → アイコン（色の丸に属性の絵）と「色（属性）」の名前
-function setElemHint(sel, jp, show) {
+function setElemHint(sel, jp, show, keysOverride = null) {
   const box = $(sel);
-  const keys = colorKeys(jp);
+  const keys = keysOverride || colorKeys(jp);
   box.hidden = !show || !keys.length;
   if (box.hidden) return;
   const icons = $('.elem-icons', box);
@@ -1927,6 +1931,7 @@ function setElemHint(sel, jp, show) {
   name.textContent = keys.map((k) => `${ELEMENTS[k].color}（${ELEMENTS[k].element}）`).join('\n');
   fitText(name, name);
 }
+const RESIST_CYCLE_MS = 900;    // オニキングの耐性アイコンを切りかえる間隔
 const BOSS_BAND_STEP = 10;      // band に Lv が書かれていない姿は、ひとつ前の姿の開始Lv＋この値から
 const bossHitUrl = (family) => enemyUrl(`boss${family}_hit.png`); // 被弾画像（無い系統は白く光らせる）
 // 画像がまだ無い系統は、ほかの系統の同じ段階の絵で代用する（素材が来たら自動で本物に切り替わる）
@@ -2073,7 +2078,16 @@ screens.boss = {
     $('#boss-color').textContent = this.endless ? 'ダメージを きそえ！' : form.colorName ? `${form.colorName}の まおう` : '';
     // 玉の左に弱点、右に耐性（どの開始Lvでも出す。メタル版は弱点が毎回ちがうので ここで見る）
     setElemHint('#boss-weak', form.data.weakness, true);
-    setElemHint('#boss-resist', form.data.resistance, true);
+    if (readDef(form.data.defMagic).nearlyImmune && !this.endless) {
+      // オニキング（魔法ほぼ無効）：弱点いがいの色は ぜんぶ耐性。耐性アイコンを1つずつ 切りかえて くりかえし見せる
+      const weak = colorKeys(form.data.weakness);
+      const resist = Object.keys(ELEMENTS).filter((k) => !weak.includes(k));
+      let i = 0;
+      setElemHint('#boss-resist', '', true, [resist[0]]);
+      phase.every(RESIST_CYCLE_MS, () => { i = (i + 1) % resist.length; setElemHint('#boss-resist', '', true, [resist[i]]); });
+    } else {
+      setElemHint('#boss-resist', form.data.resistance, true);
+    }
     $('#boss-popups').innerHTML = '';
     $('#boss-count').classList.remove('danger');
     setMsg('#boss-msg', `まおう${form.data.name}が あらわれた！`);
@@ -2102,7 +2116,10 @@ screens.boss = {
       this.running = true;
       $('#boss-appear').classList.remove('on');
       if (!this.camera) $('#orb').classList.add('no-camera');
-      setMsg('#boss-msg', 'れんだで こうげき！\nゲージが たまったら ひかりの玉を タップ！');
+      // カメラの許可などのあと、制限時間は 自動では動かさない。最初に魔王をタップしたら動きだす
+      this.waitTap = true;
+      $('.boss-count').classList.add('paused');
+      setMsg('#boss-msg', 'まおうを タップして たたかい かいし！\nゲージが たまったら ひかりの玉を タップ！');
       phase.loop((dt) => {
         if (this.done) return false;
         if (!this.superBusy && !this.waitTap) this.timeLeft = Math.max(0, this.timeLeft - dt);
@@ -2582,10 +2599,10 @@ screens.result = {
       lines.push(`そうダメージ ${state.bossDamage.toLocaleString()}\n（${state.bossDamage > bestDmg ? 'じこベスト こうしん！' : `じこベスト ${this.bestDamage.toLocaleString()}`}）`);
     }
     const g = state.levelGain;
-    lines.push(`ゆうしゃLv ${state.startLevel} → ${state.heroLevel}（${g >= 0 ? '+' : ''}${g}）`);
+    lines.push(`ゆうしゃLv ${lvText(state.startLevel)} → ${lvText(state.heroLevel)}（${g >= 0 ? '+' : ''}${g}）`);
     if (state.levelUpPlayer) lines.push(`クリア ${clearCount()}かい！`);
     if (state.zukanNew) lines.push(`ずかんに ${state.zukanNew}人 とうろく！`);
-    if (!state.damageMode) lines.push(`つぎは ゆうしゃLv${state.playerLevel} から スタート`);
+    if (!state.damageMode) lines.push(`つぎは ゆうしゃLv${lvText(state.playerLevel)} から スタート`);
     if (debug.on) lines.push('デバッグモード：きろくは のこりません'); // 最大ダメージモードは ずっと Lv99
     $('#result-level').textContent = lines.join('\n');
     refreshHud('result');
