@@ -2754,14 +2754,18 @@ screens.zukan = {
     params.innerHTML = '';
     if (ok) {
       const d = m.data;
-      const rows = [['HP', d.hp], ['こうげきしゅび', d.defAttack], ['まほうしゅび', d.defMagic], ['でてくるLv', appearLv(d)]];
-      if (m.boss) rows.push(['じゃくてん', d.weakness || '－'], ['たいせい', d.resistance || '－']);
+      // HP・守備の数値は出さない（開始Lvで変わるうえ、攻略の楽しみを残すため）。出すのは でてくるLv と ヒントだけ
+      const rows = [['でてくるLv', appearLv(d)]];
+      // オニキング（魔法ほぼ無効）は 弱点いがいの色が ぜんぶ耐性
+      const resistAll = readDef(d.defMagic).nearlyImmune;
+      if (m.boss) rows.push(['じゃくてん', d.weakness || '－'], ['たいせい', resistAll ? 'じゃくてん いがい ぜんぶ' : (d.resistance || '－')]);
       else rows.push(['レベル', `${num(d.levelup) > 0 ? '+' : ''}${num(d.levelup)}`]);
       rows.filter(([, v]) => v !== undefined && v !== null && v !== '').forEach(([label2, v]) => {
         const li = document.createElement('li');
         li.innerHTML = '<span></span><span></span>';
         li.firstChild.textContent = label2;
         li.lastChild.textContent = typeof v === 'number' ? v.toLocaleString() : v;
+        if (String(v).length > 8) li.classList.add('wide');
         params.appendChild(li);
       });
     }
