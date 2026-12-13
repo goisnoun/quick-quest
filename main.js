@@ -2501,11 +2501,28 @@ const SHARE = {
   GAME_URL: 'https://goisnoun.github.io/quick-quest/',
   X_URL: 'https://twitter.com/intent/tweet',
 };
-// 投稿文：「1分で終わる昭和の王道RPG風ゲーム「クイッククエスト」のスコア　XXXX　！（ハイスコアXXXXX）　クリアしたパーティー（4名）　URL」
-// 最大ダメージモードでは、スコアのあとに「まおうへの そうダメージ　XXXX（じこベストXXXX）」を入れる
-function shareText(score, best, party, damage = null, bestDamage = null) {
-  const dmg = damage !== null ? `まおうへの そうダメージ　${damage.toLocaleString()}（じこベスト${(bestDamage ?? damage).toLocaleString()}）　` : '';
-  return `1分で終わる昭和の王道RPG風ゲーム「クイッククエスト」のスコア　${score.toLocaleString()}　！（ハイスコア${best.toLocaleString()}）　${dmg}クリアしたパーティー（${party.map(charaName).join('・')}）　#クイッククエスト　${SHARE.GAME_URL}`;
+// 投稿文（改行入り）：
+//   クイッククエストで魔王を ○○ ダメージで倒した！   ← ダメージ競争・負けたときは「魔王に ○○ ダメージを与えた！」
+//   クリアスコア：○○                                  ← 負けたときは「スコア：○○」
+//   パーティ：勇者・戦士・僧侶・魔法使い
+//   （空行）
+//   1分で楽しむ王道RPG
+//   URL
+//   #クイッククエスト
+function shareText({ score, damage, cleared, damageMode, party }) {
+  const dmg = Math.round(damage).toLocaleString();
+  const head = cleared && !damageMode
+    ? `クイッククエストで魔王を ${dmg} ダメージで倒した！`
+    : `クイッククエストで魔王に ${dmg} ダメージを与えた！`;
+  return [
+    head,
+    `${cleared || damageMode ? 'クリアスコア' : 'スコア'}：${score.toLocaleString()}`,
+    `パーティ：${party.map((no) => (no === GENDAI_NO ? '現代の勇者' : charaName(no))).join('・')}`,
+    '',
+    '1分で楽しむ王道RPG',
+    SHARE.GAME_URL,
+    '#クイッククエスト',
+  ].join('\n');
 }
 
 // ---- 計測（Google タグ マネージャー GTM-NG2BD37Z。タグ本体は index.html の <head>）----
@@ -2635,7 +2652,7 @@ screens.result = {
   // SNSへ公開：テキストだけ（URL は文の最後に入っている）。Web Share API が使えればそれで、
   // 無ければ文をクリップボードにコピーしてから X の投稿画面を開く
   share() {
-    const text = shareText(this.total, this.best, state.party, this.damage, this.bestDamage);
+    const text = shareText({ score: this.total, damage: state.bossDamage, cleared: state.bossCleared, damageMode: state.damageMode, party: state.party });
     this.lastShareText = text;
     analytics.event('share', { cleared: state.bossCleared, score: this.total });
     if (navigator.share) {
