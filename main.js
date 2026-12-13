@@ -1630,7 +1630,7 @@ screens.zako = {
     return out;
   },
 
-  // 1回の攻撃：ダメージ ＝ 攻撃合計 − 敵の守備（最低1）。会心なら2倍
+  // 1回の攻撃：ダメージ ＝ 攻撃合計 − 敵の守備（最低1）。会心なら2倍（メタル系は 会心で 一撃）
   hit(enemy, clientX, clientY) {
     if (this.over || enemy.dead) return;
     const st = stats();
@@ -1641,6 +1641,8 @@ screens.zako = {
     else if (def.nearlyImmune) dmg = 1;
     else dmg = Math.max(1, st.attack - def.value);
     if (crit && dmg > 0) dmg *= RULE.CRIT_MULT;
+    // メタル系（メタルフラスコン・メタルカタブツ）は 会心が出たら 一撃で たおせる
+    if (crit && enemy.metal) dmg = Math.max(dmg, enemy.hp);
     enemy.hits += 1;
     state.zakoDamage += Math.min(dmg, enemy.hp);
     enemy.hp -= dmg;
