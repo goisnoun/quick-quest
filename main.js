@@ -152,6 +152,7 @@ const appearLv = (e) => (typeof e?.appearLv === 'number' ? e.appearLv : 1);
    --------------------------------------------------------- */
 const LS_SOUND = 'qq_sound';             // 'off' なら音を出さない
 const LS_CRT = 'qq_crt';                 // 'on' なら ブラウン管モード
+const LS_CRT_UNLOCK = 'qq_crtUnlocked';  // '1' なら ブラウン管モードが解放ずみ（一度コナミコマンドを入れたら ずっと）
 const SE_VOLUME = 0.12;                  // 全体の音量
 const sound = {
   ctx: null,
@@ -776,7 +777,7 @@ function setupKonami() {
     if (k !== KONAMI[konami.step]) { konami.step = 0; return; } // まちがえたら 音を出さずに最初から
     SE.konami(konami.step);
     konami.step += 1;
-    if (konami.step >= KONAMI.length) { konami.step = 0; startDebug(99); }
+    if (konami.step >= KONAMI.length) { konami.step = 0; localStorage.setItem(LS_CRT_UNLOCK, '1'); startDebug(99); } // ブラウン管モードは ここで ずっと解放
   };
   el.addEventListener('pointerup', finish);
   el.addEventListener('pointercancel', finish);
@@ -870,13 +871,16 @@ function endDebug() {
   }
 }
 
-/* ブラウン管モード：使えるのは デバッグモードのときだけ。それ以外は ボタンを「？？？」にして 効果も出さない */
+/* ブラウン管モード：一度コナミコマンドを入れたら ずっと使える（デバッグモードの最中も使える）。
+   まだのときは ボタンを「？？？」にして 効果も出さない */
+const crtUnlocked = () => debug.on || localStorage.getItem(LS_CRT_UNLOCK) === '1';
 function refreshCrt() {
   const btn = $('#btn-crt');
-  const on = debug.on && localStorage.getItem(LS_CRT) === 'on';
+  const open = crtUnlocked();
+  const on = open && localStorage.getItem(LS_CRT) === 'on';
   $('#game').classList.toggle('crt-on', on);
-  btn.disabled = !debug.on;
-  btn.textContent = debug.on ? (on ? 'ブラウン管：ON' : 'ブラウン管：OFF') : '？？？';
+  btn.disabled = !open;
+  btn.textContent = open ? (on ? 'ブラウン管：ON' : 'ブラウン管：OFF') : '？？？';
   btn.classList.toggle('off', !on);
 }
 
@@ -2928,7 +2932,7 @@ async function boot() {
   // ブラウン管モードの ON/OFF（デバッグモードのときだけ。設定は保存する。はじめは OFF）
   refreshCrt();
   $('#btn-crt').addEventListener('click', () => {
-    if (!debug.on) return;
+    if (!crtUnlocked()) return;
     sound.unlock();
     localStorage.setItem(LS_CRT, localStorage.getItem(LS_CRT) === 'on' ? 'off' : 'on');
     refreshCrt();
