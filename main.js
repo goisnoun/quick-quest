@@ -151,6 +151,7 @@ const appearLv = (e) => (typeof e?.appearLv === 'number' ? e.appearLv : 1);
    ブラウザは最初のタップまで音を出せないので、最初の pointerdown で AudioContext を作る。ON/OFF はタイトルのボタン
    --------------------------------------------------------- */
 const LS_SOUND = 'qq_sound';             // 'off' なら音を出さない
+const LS_CRT = 'qq_crt';                 // 'on' なら ブラウン管モード
 const SE_VOLUME = 0.12;                  // 全体の音量
 const sound = {
   ctx: null,
@@ -263,7 +264,7 @@ const SE = {
 // 最初のタップで音を使えるようにする（iOS などは操作の中でしか音を出し始められない）
 ['pointerdown', 'touchend', 'click', 'keydown'].forEach((t) => window.addEventListener(t, () => sound.unlock(), { capture: true }));
 // ふつうのボタンを押したときのタップ音（自分の音を持つボタン・攻撃の操作は除く）
-const SE_TAP_SKIP = '.slot, #btn-depart, #btn-nuke, #boss-window, #orb, #btn-sound';
+const SE_TAP_SKIP = '.slot, #btn-depart, #btn-nuke, #boss-window, #orb, #btn-sound, #btn-crt';
 window.addEventListener('click', (e) => {
   const b = e.target.closest('button, a.ad-banner, a.melon-link');
   if (b && !b.matches(SE_TAP_SKIP)) SE.tap();
@@ -2910,6 +2911,21 @@ async function boot() {
     sound.unlock();
     sound.setOn(!sound.on);
     showSound();
+    SE.box();
+  });
+  // ブラウン管モードの ON/OFF（設定は保存する。はじめは OFF）
+  const crtBtn = $('#btn-crt');
+  const showCrt = () => {
+    const on = localStorage.getItem(LS_CRT) === 'on';
+    $('#game').classList.toggle('crt-on', on);
+    crtBtn.textContent = on ? 'ブラウン管：ON' : 'ブラウン管：OFF';
+    crtBtn.classList.toggle('off', !on);
+  };
+  showCrt();
+  crtBtn.addEventListener('click', () => {
+    sound.unlock();
+    localStorage.setItem(LS_CRT, localStorage.getItem(LS_CRT) === 'on' ? 'off' : 'on');
+    showCrt();
     SE.box();
   });
 }

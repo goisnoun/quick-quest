@@ -191,6 +191,10 @@ button {
   background: #000;
 }
 .sound-btn:active { transform: translate(-50%, calc(6 * var(--u))); }
+/* 「おと」と「ブラウン管」を 横にならべる */
+#btn-sound, #btn-crt { min-width: calc(400 * var(--u)); font-size: calc(40 * var(--u)); padding: calc(16 * var(--u)) calc(20 * var(--u)); white-space: nowrap; }
+#btn-sound { left: calc(50% - 215 * var(--u)); }
+#btn-crt { left: calc(50% + 215 * var(--u)); }
 .sound-btn.off { color: #889; border-color: #556; }
 .title-zukan:disabled { opacity: .4; }
 .hero-msg, .result-msg { display: flex; align-items: center; justify-content: center; text-align: center; }
@@ -261,7 +265,7 @@ button {
 .hud {
   position: absolute; left: 0; top: 0; width: 100%;
   height: calc(120 * var(--u));
-  background: #000 url("assets/img/hud_header.png?v=20261213l") no-repeat top left / 100% auto;
+  background: #000 url("assets/img/hud_header.png?v=20261213m") no-repeat top left / 100% auto;
   z-index: 30;
   pointer-events: none;
 }
@@ -284,7 +288,7 @@ button {
   position: absolute;
   top: calc(14 * var(--u));
   height: calc(92 * var(--u));
-  background: #000 url("assets/img/hud_header.png?v=20261213l") no-repeat;
+  background: #000 url("assets/img/hud_header.png?v=20261213m") no-repeat;
   background-size: calc(1080 * var(--u)) auto;
   transform-origin: right center;
 }
@@ -296,7 +300,7 @@ button {
 
 /* ---------- 3. 酒場ルーレット ---------- */
 #screen-tavern {
-  background: var(--bands), #4a0022 url("assets/img/slot_background.png?v=20261213l") no-repeat top center / 100% auto;
+  background: var(--bands), #4a0022 url("assets/img/slot_background.png?v=20261213m") no-repeat top center / 100% auto;
 }
 .tavern-top {
   position: absolute;
@@ -647,7 +651,7 @@ button {
 .scene-dark.instant { transition: none; }
 
 /* ---------- 5. ザコ戦 ---------- */
-#screen-zako { background: var(--bands), #000 url("assets/img/zako_background.png?v=20261213l") no-repeat top center / 100% auto; }
+#screen-zako { background: var(--bands), #000 url("assets/img/zako_background.png?v=20261213m") no-repeat top center / 100% auto; }
 /* ザコ戦も魔王戦と同じ3段：上段＝敵（120〜1075）、中段＝魔法の全体攻撃ゲージの玉（〜1430）、下段＝フッターのメッセージ */
 #screen-zako::before {
   content: "";
@@ -748,7 +752,7 @@ button {
 .zako-msg { font-size: calc(38 * var(--u)); line-height: 1.45; }
 
 /* ---------- 6. 魔王戦 ---------- */
-#screen-boss { background: var(--bands), #000 url("assets/img/boss_background.png?v=20261213l") no-repeat top center / 100% auto; }
+#screen-boss { background: var(--bands), #000 url("assets/img/boss_background.png?v=20261213m") no-repeat top center / 100% auto; }
 /* 3段レイアウト：上段＝魔王（背景画像の 〜1075）、中段＝ひかりの玉、下段＝メッセージ。
    背景画像の下半分（もとのメッセージ窓）は隠して、中段と下段を作り直す */
 #screen-boss::before {
@@ -1132,3 +1136,49 @@ button {
 .zukan-detail-desc { font-size: calc(36 * var(--u)); text-align: left; margin-top: calc(10 * var(--u)); }
 .zukan-detail-meisan { font-size: calc(36 * var(--u)); color: #7cf27c; margin-top: calc(14 * var(--u)); }
 .zukan-detail-close { font-size: calc(28 * var(--u)); color: #889; margin-top: calc(20 * var(--u)); }
+
+/* =========================================================
+   ブラウン管モード（#game.crt-on）：走査線・ノイズ・色にじみ・画面の丸み
+   ========================================================= */
+.crt { display: none; position: absolute; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; border-radius: 4% / 2.4%; }
+#game.crt-on .crt { display: block; }
+#game.crt-on { border-radius: 4% / 2.4%; }
+/* 色にじみ：ちょっとだけ ぼかして 色を濃く */
+#game.crt-on > .screen, #game.crt-on > .hud, #game.crt-on > .footer { filter: blur(.35px) saturate(1.25) contrast(1.08); }
+.crt::before {
+  /* 走査線（横じま）＋ アパーチャーグリル（赤・緑・青のたてじま）で 色がにじんで見える */
+  content: ''; position: absolute; inset: 0;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0,0,0,.28) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(to right, rgba(255,0,0,.06) 0 1px, rgba(0,255,0,.05) 1px 2px, rgba(0,80,255,.06) 2px 3px);
+  mix-blend-mode: multiply;
+  animation: crt-flicker 4s steps(40) infinite;
+}
+.crt::after {
+  /* 画面の丸み：四すみを暗く・ふちに 影 */
+  content: ''; position: absolute; inset: 0;
+  border-radius: 4% / 2.4%;
+  background: radial-gradient(ellipse at center, transparent 58%, rgba(0,0,0,.25) 80%, rgba(0,0,0,.7) 100%);
+  box-shadow: inset 0 0 calc(60 * var(--u)) rgba(0,0,0,.75), inset 0 0 calc(8 * var(--u)) rgba(160,200,255,.25);
+}
+.crt-noise {
+  /* ザラザラのノイズ（SVG のノイズを ずらして うごかす） */
+  position: absolute; inset: -50%;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.9'/></svg>");
+  opacity: .07;
+  animation: crt-noise .5s steps(5) infinite;
+}
+@keyframes crt-noise {
+  0% { transform: translate(0, 0); } 20% { transform: translate(-7%, 5%); } 40% { transform: translate(6%, -9%); }
+  60% { transform: translate(-4%, 8%); } 80% { transform: translate(9%, 3%); } 100% { transform: translate(0, 0); }
+}
+@keyframes crt-flicker { 0%, 100% { opacity: 1; } 50% { opacity: .85; } }
+@media (prefers-reduced-motion: reduce) { .crt::before, .crt-noise { animation: none; } }
+
+/* カメラなしの大魔法の玉：ザコ戦の全体魔法と同じ見せ方（大きな白文字・黒ふち、たまったら「タップ！」） */
+#orb .orb-fallback:not(.slot) {
+  font-size: calc(64 * var(--u)); line-height: 1.15; color: #fff;
+  -webkit-text-stroke: calc(12 * var(--u)) #000; paint-order: stroke fill;
+}
+#orb.full .orb-fallback:not(.slot) { color: transparent; -webkit-text-stroke: 0; }
+#orb.full::after { font-size: calc(56 * var(--u)); z-index: 2; }
