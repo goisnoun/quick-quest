@@ -822,6 +822,7 @@ const titleTrail = {
 function startDebug(level = 99) {
   debug.on = true;
   debug.level = level;
+  refreshCrt();
   debug.allBosses = level >= 99;
   debug.until = Date.now() + DEBUG_LIMIT_MS;
   debug.expired = false;
@@ -856,6 +857,7 @@ function endDebug() {
   clearInterval(debug.timer);
   debug.timer = 0;
   debug.on = false;
+  refreshCrt();
   debug.expired = false;
   konami.step = 0;
   $('#debug-timer').hidden = true;
@@ -866,6 +868,16 @@ function endDebug() {
     st.textContent = 'うらわざの じかんが おわった';
     fitText(st, st);
   }
+}
+
+/* ブラウン管モード：使えるのは デバッグモードのときだけ。それ以外は ボタンを「？？？」にして 効果も出さない */
+function refreshCrt() {
+  const btn = $('#btn-crt');
+  const on = debug.on && localStorage.getItem(LS_CRT) === 'on';
+  $('#game').classList.toggle('crt-on', on);
+  btn.disabled = !debug.on;
+  btn.textContent = debug.on ? (on ? 'ブラウン管：ON' : 'ブラウン管：OFF') : '？？？';
+  btn.classList.toggle('off', !on);
 }
 
 /* タイトルロゴの白い地を透明にする */
@@ -2913,19 +2925,13 @@ async function boot() {
     showSound();
     SE.box();
   });
-  // ブラウン管モードの ON/OFF（設定は保存する。はじめは OFF）
-  const crtBtn = $('#btn-crt');
-  const showCrt = () => {
-    const on = localStorage.getItem(LS_CRT) === 'on';
-    $('#game').classList.toggle('crt-on', on);
-    crtBtn.textContent = on ? 'ブラウン管：ON' : 'ブラウン管：OFF';
-    crtBtn.classList.toggle('off', !on);
-  };
-  showCrt();
-  crtBtn.addEventListener('click', () => {
+  // ブラウン管モードの ON/OFF（デバッグモードのときだけ。設定は保存する。はじめは OFF）
+  refreshCrt();
+  $('#btn-crt').addEventListener('click', () => {
+    if (!debug.on) return;
     sound.unlock();
     localStorage.setItem(LS_CRT, localStorage.getItem(LS_CRT) === 'on' ? 'off' : 'on');
-    showCrt();
+    refreshCrt();
     SE.box();
   });
 }

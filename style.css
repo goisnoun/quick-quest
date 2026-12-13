@@ -195,6 +195,7 @@ button {
 #btn-sound, #btn-crt { min-width: calc(400 * var(--u)); font-size: calc(40 * var(--u)); padding: calc(16 * var(--u)) calc(20 * var(--u)); white-space: nowrap; }
 #btn-sound { left: calc(50% - 215 * var(--u)); }
 #btn-crt { left: calc(50% + 215 * var(--u)); }
+#btn-crt:disabled { color: #667; border-color: #445; } /* デバッグモードのときだけ使える（ふだんは「？？？」） */
 .sound-btn.off { color: #889; border-color: #556; }
 .title-zukan:disabled { opacity: .4; }
 .hero-msg, .result-msg { display: flex; align-items: center; justify-content: center; text-align: center; }
@@ -265,7 +266,7 @@ button {
 .hud {
   position: absolute; left: 0; top: 0; width: 100%;
   height: calc(120 * var(--u));
-  background: #000 url("assets/img/hud_header.png?v=20261213m") no-repeat top left / 100% auto;
+  background: #000 url("assets/img/hud_header.png?v=20261213n") no-repeat top left / 100% auto;
   z-index: 30;
   pointer-events: none;
 }
@@ -288,7 +289,7 @@ button {
   position: absolute;
   top: calc(14 * var(--u));
   height: calc(92 * var(--u));
-  background: #000 url("assets/img/hud_header.png?v=20261213m") no-repeat;
+  background: #000 url("assets/img/hud_header.png?v=20261213n") no-repeat;
   background-size: calc(1080 * var(--u)) auto;
   transform-origin: right center;
 }
@@ -300,7 +301,7 @@ button {
 
 /* ---------- 3. 酒場ルーレット ---------- */
 #screen-tavern {
-  background: var(--bands), #4a0022 url("assets/img/slot_background.png?v=20261213m") no-repeat top center / 100% auto;
+  background: var(--bands), #4a0022 url("assets/img/slot_background.png?v=20261213n") no-repeat top center / 100% auto;
 }
 .tavern-top {
   position: absolute;
@@ -651,7 +652,7 @@ button {
 .scene-dark.instant { transition: none; }
 
 /* ---------- 5. ザコ戦 ---------- */
-#screen-zako { background: var(--bands), #000 url("assets/img/zako_background.png?v=20261213m") no-repeat top center / 100% auto; }
+#screen-zako { background: var(--bands), #000 url("assets/img/zako_background.png?v=20261213n") no-repeat top center / 100% auto; }
 /* ザコ戦も魔王戦と同じ3段：上段＝敵（120〜1075）、中段＝魔法の全体攻撃ゲージの玉（〜1430）、下段＝フッターのメッセージ */
 #screen-zako::before {
   content: "";
@@ -752,7 +753,7 @@ button {
 .zako-msg { font-size: calc(38 * var(--u)); line-height: 1.45; }
 
 /* ---------- 6. 魔王戦 ---------- */
-#screen-boss { background: var(--bands), #000 url("assets/img/boss_background.png?v=20261213m") no-repeat top center / 100% auto; }
+#screen-boss { background: var(--bands), #000 url("assets/img/boss_background.png?v=20261213n") no-repeat top center / 100% auto; }
 /* 3段レイアウト：上段＝魔王（背景画像の 〜1075）、中段＝ひかりの玉、下段＝メッセージ。
    背景画像の下半分（もとのメッセージ窓）は隠して、中段と下段を作り直す */
 #screen-boss::before {
