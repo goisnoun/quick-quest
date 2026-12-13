@@ -99,6 +99,8 @@ const RULE = {
   // レベルの上限：中身は 99 をこえても上がり続ける（パラメーターも上がる）。表示は LEVEL_SHOW_MAX をこえたら「99+」
   LEVEL_MAX: 9999,
   LEVEL_SHOW_MAX: 99,
+  // スタートLv（＝勇者の基本AP・MP）は クリアしても この値で止まる（Lv99 からは ダメージを競うモードなので 基本値は 99 のまま）
+  START_LEVEL_MAX: 99,
   // 道中のレベルアップ 1 あたりの上昇（そのラン中のみ・勇者だけ。仲間のパラメーターは増えない）
   LEVELUP_ATTACK: 1,
   LEVELUP_MAGIC: 1,
@@ -481,8 +483,9 @@ function readZukan() {
 function loadSaved() {
   LS_OLD_KEYS.forEach((k) => localStorage.removeItem(k));
   state.playerLevel = debug.on ? debug.level : clamp(readInt(LS_LEVEL, 1), RULE.LEVEL_MIN, RULE.LEVEL_MAX);
-  state.startLevel = state.playerLevel;
-  state.heroLevel = state.playerLevel;
+  // クリア回数（playerLevel）は数えつづけるが、ランの開始Lv（基本AP・MP）は START_LEVEL_MAX で止める
+  state.startLevel = Math.min(state.playerLevel, RULE.START_LEVEL_MAX);
+  state.heroLevel = state.startLevel;
   state.heroExp = 0;
 }
 const clearCount = () => state.playerLevel - 1;
@@ -1375,7 +1378,7 @@ ZAKO_LOOKS.find((l) => l.name === 'びっくり岩').rock = true;
 ZAKO_LOOKS.push({ name: 'メタルカタブツ', weight: 3, imgs: ['enemy_big_metal.png'], size: 300, moves: ['left', 'right'], life: 6.0, metal: true });
 // データ（qq-data.js）に無い敵の数値（仮の案。表に同じ名前の敵が入ったら そちらが優先）
 const ZAKO_EXTRA_DATA = {
-  'メタルカタブツ': { appearLv: 99, levelup: 30, hp: 5, defAttack: 200, defMagic: 500, defCritical: 1, speed: null },
+  'メタルカタブツ': { appearLv: 99, levelup: 30, hp: 1700, defAttack: 200, defMagic: 500, defCritical: 1, speed: null },
 };
 // ザコの数値は qq-data.js（パラメーター表）から。上位種（フラスコンLv20〜60／びっくり岩Lv20〜60）もデータにある
 const zakoData = (name) => enemyByName.get(name) || (ZAKO_EXTRA_DATA[name] ? { name, ...ZAKO_EXTRA_DATA[name] } : null);
@@ -1897,10 +1900,10 @@ const BOSS_HIT_MS = 90;
 const isDamageMode = () => state.heroNo === GENDAI_NO;
 const METAL_BOSS_COLORS = ['赤', '青', '黄', '緑', '白', '黒', '紫']; // メタル版の弱点・耐性はこの中から毎回ランダム（銀色で色のヒントが読めないため）
 // メタル版の魔王：系統ごとに いちばん強い姿の数値（守備など）を使い、名前・絵・弱点・耐性を差し替える
-const DEBUG_METAL_FAMILY = 1;  // デバッグモードで出すメタル魔王はドラゴンキング（系統1）だけ（ほかの系統はネタバレ防止で出さない）
+const METAL_BOSS_FAMILY = 1;  // 体力無限のメタル魔王は いつも ドラゴンキング（系統1）
 function metalBoss() {
   const fams = buildBossFamilies();
-  const fam = debug.on ? (fams.find((f) => f.family === DEBUG_METAL_FAMILY) || fams[0]) : pick(fams);
+  const fam = fams.find((f) => f.family === METAL_BOSS_FAMILY) || fams[0]; // 体力無限の魔王は いつも ドラゴン
   const top = fam.forms[fam.forms.length - 1];
   const base = String(fam.forms[0].data.name).replace(/Lv\d+$/, '');
   const weak = pick(METAL_BOSS_COLORS);
@@ -2602,7 +2605,7 @@ screens.result = {
     lines.push(`ゆうしゃLv ${lvText(state.startLevel)} → ${lvText(state.heroLevel)}（${g >= 0 ? '+' : ''}${g}）`);
     if (state.levelUpPlayer) lines.push(`クリア ${clearCount()}かい！`);
     if (state.zukanNew) lines.push(`ずかんに ${state.zukanNew}人 とうろく！`);
-    if (!state.damageMode) lines.push(`つぎは ゆうしゃLv${lvText(state.playerLevel)} から スタート`);
+    if (!state.damageMode) lines.push(`つぎは ゆうしゃLv${lvText(Math.min(state.playerLevel, RULE.START_LEVEL_MAX))} から スタート`);
     if (debug.on) lines.push('デバッグモード：きろくは のこりません'); // 最大ダメージモードは ずっと Lv99
     $('#result-level').textContent = lines.join('\n');
     refreshHud('result');
