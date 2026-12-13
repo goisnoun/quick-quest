@@ -592,6 +592,7 @@ function go(name) {
   if (current && current !== name) SE.transition(); // 次のシーンへ：ザザザ
   if (current === 'title' && name !== 'title') $('#title-status').textContent = '';
   current = name;
+  setMelonBubble(name);
   $(`#screen-${name}`).classList.add('active');
   screens[name].enter();
 }
@@ -2468,20 +2469,33 @@ function bonusSize(b) {
 const bonusScore = (b) => SCORE.PARTY_BONUS[bonusSize(b)] || 0;
 
 // SNSへ公開（テキストのみ）
-/* フッターのバナー（メロン課長の吹き出し「詳しくはこちらの記事にあるっす！」）。
-   URL は記事ができたら ここだけ差し替える（今は仮でメロン課長の note のトップ） */
-const FOOTER_BANNER = {
-  URL: 'https://note.com/melonmask',
-  IMG: 'assets/img/banner-bubble.png',
-  ALT: '詳しくはこちらの記事にあるっす！',
+/* フッターのメロン課長の吹き出し：画面ごとに 文字と飛び先（note 記事）を変える。
+   URL は記事が公開されたら ここだけ差し替える（今は仮で どれも メロン課長の note のトップ） */
+const NOTE_URL = {
+  TOP: 'https://note.com/melonmask',      // 詳しくはこの記事（ゲームの紹介）
+  STORY: 'https://note.com/melonmask',    // 開発実話
+  ZUKAN: 'https://note.com/melonmask',    // 図鑑の作り方
+  BOSS: 'https://note.com/melonmask',     // 魔王戦の苦労話
+  SUPPORT: 'https://note.com/melonmask',  // 応援
 };
-function setupFooterBanner() {
+const MELON_BUBBLE = {
+  title:  { text: '詳しくはこの記事っす', url: NOTE_URL.TOP },
+  howto:  { text: '開発実話はこちらっす', url: NOTE_URL.STORY },
+  zukan:  { text: '図鑑の作り方はこの記事っす', url: NOTE_URL.ZUKAN },
+  boss:   { text: 'ここ大変だったっす', url: NOTE_URL.BOSS },
+  result: { text: '応援よろしくっす！', url: NOTE_URL.SUPPORT },
+};
+// リストにない画面（勇者選択・酒場・フィールド・ザコ戦）は タイトルと同じ
+function setMelonBubble(screenName) {
+  const b = MELON_BUBBLE[screenName] || MELON_BUBBLE.title;
   const a = $('#ad-banner');
-  a.href = FOOTER_BANNER.URL;
-  a.setAttribute('aria-label', FOOTER_BANNER.ALT);
-  const img = $('img', a);
-  if (img) { img.src = asset(FOOTER_BANNER.IMG); img.alt = FOOTER_BANNER.ALT; }
+  a.href = b.url;
+  a.setAttribute('aria-label', b.text);
+  const t = $('#melon-bubble-text');
+  t.textContent = b.text;
+  fitText(t, a);
 }
+function setupFooterBanner() { setMelonBubble(current || 'title'); }
 
 const SHARE = {
   GAME_URL: 'https://goisnoun.github.io/quick-quest/',
