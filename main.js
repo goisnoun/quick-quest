@@ -2541,8 +2541,8 @@ function setupFooterBanner() { setMelonBubble(current || 'title'); }
    ========================================================= */
 const RANKING = {
   ENABLED: true,                 // false にすると ランキングを まるごと止める
-  URL: '',                       // 例：'https://xxxxxxxx.supabase.co'
-  KEY: '',                       // Publishable key（sb_publishable_…。公開してよいキー）。Secret key／service_role key は ぜったいに入れない
+  URL: 'https://oaqqcspuxbdjemegawqv.supabase.co',   // Supabase の Project URL（空にすると ランキングを出さない）
+  KEY: 'sb_publishable_K0wM7SnlTpA0mijz7zb1lg_c2RVDtuq',   // Publishable key（sb_publishable_…。公開してよいキー）。Secret key／service_role key は ぜったいに入れない
   TIMEOUT_MS: 5000,
   LIMIT: 50,                     // 1ページに出す人数
   RETRY_MAX: 3,                  // 送れなかった記録を 送り直す回数

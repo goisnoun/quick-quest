@@ -142,6 +142,9 @@ $$;
 revoke all on function public.qq_submit_score(text, text, integer, real, integer, text) from public;
 revoke all on function public.qq_top_scores(text, text, integer, text) from public;
 revoke all on function public.qq_delete_mine(text) from public;
+-- 中で使うだけの関数は 外から呼べないようにする
+revoke all on function public.qq_limits() from public, anon, authenticated;
+revoke all on function public.qq_week_start() from public, anon, authenticated;
 grant execute on function public.qq_submit_score(text, text, integer, real, integer, text) to anon, authenticated;
 grant execute on function public.qq_top_scores(text, text, integer, text) to anon, authenticated;
 grant execute on function public.qq_delete_mine(text) to anon, authenticated;
