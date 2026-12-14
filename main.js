@@ -2191,6 +2191,7 @@ screens.boss = {
     if (this.waitTap) {
       this.waitTap = false;
       $('.boss-count').classList.remove('paused');
+      setMsg('#boss-msg', 'れんだで こうげき！\nゲージが たまったら ひかりの玉を タップ！');
     }
     const def = readDef(this.data.defAttack);
     const r = $('#screen-boss').getBoundingClientRect();
