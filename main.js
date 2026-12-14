@@ -2562,17 +2562,20 @@ function shareText({ score, damage, cleared, damageMode, party }) {
 }
 
 // ---- 計測（Google タグ マネージャー GTM-NG2BD37Z。タグ本体は index.html の <head>）----
-// GA4 の設定は GTM 側で行う。ゲームのできごとは dataLayer に { event: 名前, ...パラメーター } で送る
-// （GTM で「カスタム イベント」トリガー ＋ GA4 イベントタグを作ると GA4 に届く）。
+// GTM のコンテナに GA4 の Google タグ（G-Q750S8MMFQ）が入っている。ゲームのできごとは gtag('event', 名前, パラメーター) で
+// その Google タグへ送る（GTM 側の設定はいらない。GTM で GA4 イベントタグを足すと 二重に数えるので 足さないこと）。
+// あわせて dataLayer にも { event: 名前, ...パラメーター } を積んでおく（GTM のトリガー用。GA4 には送られない）。
 // 裏技・テストモード（debug）の遊びは集計を汚さないよう送らない
 const analytics = {
   enabled: false,
   init() {
     window.dataLayer = window.dataLayer || [];
+    if (typeof window.gtag !== 'function') window.gtag = function gtag() { window.dataLayer.push(arguments); };
     this.enabled = true;
   },
   event(name, params = {}) {
     if (!this.enabled || debug.on) { console.info('[計測 送らない]', name, params); return; }
+    window.gtag('event', name, params);
     window.dataLayer.push({ event: name, ...params });
   },
 };
