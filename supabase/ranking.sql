@@ -54,7 +54,7 @@ returns timestamptz language sql stable as $$
 $$;
 
 -- ---------- 登録 ----------
--- 返り値：{ ok: true, rank_all, rank_week } ／ { ok: false, error: 'なにが だめか' }
+-- 返り値：{ ok: true, id（この記録の番号。端末に保存して 自分の行を見つける）, rank_all, rank_week } ／ { ok: false, error: 'なにが だめか' }
 create or replace function public.qq_submit_score(
   p_mode text, p_name text, p_score integer, p_play_sec real, p_start_level integer, p_secret text)
 returns jsonb
@@ -65,6 +65,7 @@ declare
   best integer;
   r_all integer;
   r_week integer;
+  new_id bigint;
 begin
   select * into lim from qq_limits();
   if p_mode not in ('clear', 'damage') then return jsonb_build_object('ok', false, 'error', 'mode'); end if;
@@ -88,7 +89,8 @@ begin
   end if;
 
   insert into qq_scores (mode, name, score, play_sec, start_level, secret_hash)
-  values (p_mode, p_name, p_score, p_play_sec, greatest(1, coalesce(p_start_level, 1)), h);
+  values (p_mode, p_name, p_score, p_play_sec, greatest(1, coalesce(p_start_level, 1)), h)
+  returning id into new_id;
 
   -- 順位：ひとり1件（その人のいちばん良い記録）で数える。自分の いちばん良い記録の 順位を返す
   select max(score) into best from qq_scores where mode = p_mode and secret_hash = h;
@@ -99,23 +101,24 @@ begin
   select count(*) + 1 into r_week from (
     select secret_hash, max(score) s from qq_scores where mode = p_mode and created_at >= qq_week_start() group by secret_hash) t
     where t.s > best;
-  return jsonb_build_object('ok', true, 'rank_all', r_all, 'rank_week', r_week);
+  return jsonb_build_object('ok', true, 'id', new_id, 'rank_all', r_all, 'rank_week', r_week);
 end;
 $$;
 
 -- ---------- 上位の取得 ----------
--- p_period：'all'（全期間）／'week'（今週）。p_secret を渡すと 自分の行に mine = true が付く
+-- p_period：'all'（全期間）／'week'（今週）。p_secret を渡すと 自分の行に mine = true が付く。id は その行の記録の番号
+drop function if exists public.qq_top_scores(text, text, integer, text);  -- 返す列を変えたときのため いったん消す
 create or replace function public.qq_top_scores(p_mode text, p_period text default 'all', p_limit integer default 50, p_secret text default null)
-returns table (rank bigint, name text, score integer, mine boolean)
+returns table (id bigint, rank bigint, name text, score integer, mine boolean)
 language sql stable security definer set search_path = public, extensions as $$
   with best as (
-    select distinct on (secret_hash) secret_hash, name, score, created_at
+    select distinct on (secret_hash) id, secret_hash, name, score, created_at
     from qq_scores
     where mode = p_mode
       and (p_period <> 'week' or created_at >= qq_week_start())
     order by secret_hash, score desc, created_at asc
   )
-  select rank() over (order by score desc) as rank, name, score,
+  select id, rank() over (order by score desc) as rank, name, score,
          (p_secret is not null and secret_hash = encode(digest(p_secret, 'sha256'), 'hex')) as mine
   from best
   order by score desc, created_at asc

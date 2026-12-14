@@ -2542,7 +2542,7 @@ function setupFooterBanner() { setMelonBubble(current || 'title'); }
 const RANKING = {
   ENABLED: true,                 // false にすると ランキングを まるごと止める
   URL: '',                       // 例：'https://xxxxxxxx.supabase.co'
-  KEY: '',                       // anon public キー（公開してよいキー。書きこみは 関数の チェックを通ったものだけ）
+  KEY: '',                       // Publishable key（sb_publishable_…。公開してよいキー）。Secret key／service_role key は ぜったいに入れない
   TIMEOUT_MS: 5000,
   LIMIT: 50,                     // 1ページに出す人数
   RETRY_MAX: 3,                  // 送れなかった記録を 送り直す回数
@@ -2551,9 +2551,11 @@ const RANKING = {
 const LS_RANK_NAME = 'qq_rankName';       // ゆうしゃ＋数字4けた
 const LS_RANK_SECRET = 'qq_rankSecret';   // 自分の記録を消すための 合言葉（この端末だけ）
 const LS_RANK_PENDING = 'qq_rankPending'; // 送れなかった記録（あとで送り直す）
+const LS_RANK_IDS = 'qq_rankIds';         // この端末で のせた 記録の番号（自分の行を見つける用）と、さいごに のせた番号
 const rankingReady = () => RANKING.ENABLED && !!RANKING.URL && !!RANKING.KEY;
 
 const ranking = {
+  // なまえは 端末ごとに 1回だけ決めて ずっと同じ（えらび直しは なし。きろくを けしても かわらない）
   name() {
     let n = localStorage.getItem(LS_RANK_NAME);
     if (!/^ゆうしゃ[0-9]{4}$/.test(n || '')) {
@@ -2579,7 +2581,8 @@ const ranking = {
     try {
       const res = await fetch(`${RANKING.URL}/rest/v1/rpc/${fn}`, {
         method: 'POST',
-        headers: { apikey: RANKING.KEY, Authorization: `Bearer ${RANKING.KEY}`, 'Content-Type': 'application/json' },
+        // 公開用キー（sb_publishable_…）は apikey ヘッダーだけに入れる（Authorization には入れない）
+        headers: { apikey: RANKING.KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
         signal: ctrl.signal,
       });
@@ -2602,6 +2605,19 @@ const ranking = {
   deleteMine() {
     return this.rpc('qq_delete_mine', { p_secret: this.secret() });
   },
+  // のせた 記録の番号を おぼえる（部門ごとに 最近の 30件 ＋ さいごに のせた番号）
+  readIds() {
+    try { const o = JSON.parse(localStorage.getItem(LS_RANK_IDS) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
+  },
+  rememberId(mode, id) {
+    if (!id) return;
+    const o = this.readIds();
+    o[mode] = [...(o[mode] || []).filter((x) => x !== id), id].slice(-30);
+    o.last = { mode, id };
+    localStorage.setItem(LS_RANK_IDS, JSON.stringify(o));
+  },
+  isMyId(mode, id) { return (this.readIds()[mode] || []).includes(id); },
+  isLastId(mode, id) { const l = this.readIds().last; return !!l && l.mode === mode && l.id === id; },
   // 送れなかった記録：端末に ためておき、次に リザルト／ランキングを開いたとき 送り直す（RETRY_MAX 回まで）
   readPending() {
     try { const a = JSON.parse(localStorage.getItem(LS_RANK_PENDING) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
@@ -2612,11 +2628,21 @@ const ranking = {
     if (!rankingReady() || debug.on) return;
     const rest = [];
     for (const e of this.readPending()) {
-      try { await this.submit(e); } catch (err) { if (e.tries + 1 < RANKING.RETRY_MAX) rest.push({ ...e, tries: e.tries + 1 }); }
+      try { const r = await this.submit(e); if (r && r.ok) this.rememberId(e.mode, r.id); } catch (err) { if (e.tries + 1 < RANKING.RETRY_MAX) rest.push({ ...e, tries: e.tries + 1 }); }
     }
     this.writePending(rest);
   },
 };
+// 今週の期間（日本時間の 月曜〜日曜）を「12/14（げつ）〜12/20（にち）」の形に
+function rankWeekRange(now = Date.now()) {
+  const JST = 9 * 3600 * 1000;
+  const d = new Date(now + JST);                       // UTC の値として 日本時間の日付を扱う
+  const dow = (d.getUTCDay() + 6) % 7;                 // 月曜 0 … 日曜 6
+  const mon = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - dow));
+  const sun = new Date(mon.getTime() + 6 * 86400000);
+  const f = (x) => `${x.getUTCMonth() + 1}/${x.getUTCDate()}`;
+  return `${f(mon)}（げつ）〜${f(sun)}（にち）`;
+}
 const RANK_MODE_LABEL = { clear: 'クリアスコア', damage: 'まおうダメージ' };
 const RANK_ERROR_TEXT = {
   cooldown: 'すこし まってから おくってね',
@@ -2797,7 +2823,7 @@ screens.result = {
     msg.textContent = `なまえは「${ranking.name()}」（じどうで きまるよ）`;
     let sent = false;
     phase.on(btn, 'click', async () => {
-      if (sent) { screens.ranking.mode = entry.mode; go('ranking'); return; }
+      if (sent) { screens.ranking.mode = entry.mode; screens.ranking.period = 'week'; go('ranking'); return; }
       btn.disabled = true;
       btn.textContent = 'おくっています…';
       try {
@@ -2805,6 +2831,7 @@ screens.result = {
         if (current !== 'result') return;
         if (r && r.ok) {
           sent = true;
+          ranking.rememberId(entry.mode, r.id);
           msg.textContent = `${ranking.name()}：${RANK_MODE_LABEL[entry.mode]} ぜんたい ${r.rank_all}い／こんしゅう ${r.rank_week}い！`;
           btn.textContent = 'ランキングを みる';
           analytics.event('ranking_submit', { mode: entry.mode, result: 'ok', rank_all: r.rank_all });
@@ -2874,6 +2901,7 @@ screens.ranking = {
       try {
         const n = await ranking.deleteMine();
         localStorage.removeItem(LS_RANK_PENDING);
+        localStorage.removeItem(LS_RANK_IDS);   // なまえは そのまま（えらび直しは なし）
         del.textContent = n > 0 ? `${n}けん けしました` : 'けす きろくは ありません';
         if (current === 'ranking') this.load();
       } catch (err) {
@@ -2888,6 +2916,7 @@ screens.ranking = {
   async load() {
     $$('.rank-mode').forEach((b) => b.classList.toggle('on', b.dataset.mode === this.mode));
     $$('.rank-period').forEach((b) => b.classList.toggle('on', b.dataset.period === this.period));
+    $('#rank-range').textContent = this.period === 'week' ? `きかん：${rankWeekRange()}` : 'きかん：ぜんぶ';
     const list = $('#rank-list');
     const ticket = this.ticket = {};
     list.innerHTML = '<p class="rank-note">よみこみちゅう…</p>';
@@ -2906,13 +2935,19 @@ screens.ranking = {
     }
     rows.forEach((r) => {
       const li = document.createElement('div');
-      li.className = `rank-row${r.mine ? ' mine' : ''}${r.rank <= 3 ? ` top${r.rank}` : ''}`;
+      // 自分の行：端末に おぼえた 記録の番号（または 合言葉）で 見つける。さいごに のせた記録は「NEW」
+      const mine = r.mine || ranking.isMyId(this.mode, r.id);
+      const isNew = mine && ranking.isLastId(this.mode, r.id);
+      li.className = `rank-row${mine ? ' mine' : ''}${isNew ? ' new' : ''}${r.rank <= 3 ? ` top${r.rank}` : ''}`;
       li.innerHTML = '<span class="rank-no"></span><span class="rank-name"></span><span class="rank-score"></span>';
       li.children[0].textContent = `${r.rank}`;
-      li.children[1].textContent = r.name;
+      li.children[1].textContent = mine ? `${r.name}（あなた）` : r.name;
       li.children[2].textContent = Number(r.score).toLocaleString();
       list.appendChild(li);
     });
+    // 自分の行が 見えるところまで スクロール
+    const me = $('.rank-row.mine', list);
+    if (me) list.scrollTop = Math.max(0, me.offsetTop - list.clientHeight / 2);
   },
 };
 
