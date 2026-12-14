@@ -175,6 +175,7 @@ button {
   image-rendering: auto;
   pointer-events: none;
 }
+.howto-privacy { position: absolute; left: calc(30 * var(--u)); top: calc(150 * var(--u)); font-size: calc(30 * var(--u)); color: #9cf; background: #000; padding: calc(4 * var(--u)) calc(12 * var(--u)); border-radius: calc(8 * var(--u)); }
 .howto-back { position: absolute; right: calc(30 * var(--u)); top: calc(140 * var(--u)); background: #000; color: #fff; }
 /* 効果音の ON/OFF */
 .sound-btn {
@@ -266,7 +267,7 @@ button {
 .hud {
   position: absolute; left: 0; top: 0; width: 100%;
   height: calc(120 * var(--u));
-  background: #000 url("assets/img/hud_header.png?v=20261214e") no-repeat top left / 100% auto;
+  background: #000 url("assets/img/hud_header.png?v=20261214f") no-repeat top left / 100% auto;
   z-index: 30;
   pointer-events: none;
 }
@@ -289,7 +290,7 @@ button {
   position: absolute;
   top: calc(14 * var(--u));
   height: calc(92 * var(--u));
-  background: #000 url("assets/img/hud_header.png?v=20261214e") no-repeat;
+  background: #000 url("assets/img/hud_header.png?v=20261214f") no-repeat;
   background-size: calc(1080 * var(--u)) auto;
   transform-origin: right center;
 }
@@ -301,7 +302,7 @@ button {
 
 /* ---------- 3. 酒場ルーレット ---------- */
 #screen-tavern {
-  background: var(--bands), #4a0022 url("assets/img/slot_background.png?v=20261214e") no-repeat top center / 100% auto;
+  background: var(--bands), #4a0022 url("assets/img/slot_background.png?v=20261214f") no-repeat top center / 100% auto;
 }
 .tavern-top {
   position: absolute;
@@ -652,7 +653,7 @@ button {
 .scene-dark.instant { transition: none; }
 
 /* ---------- 5. ザコ戦 ---------- */
-#screen-zako { background: var(--bands), #000 url("assets/img/zako_background.png?v=20261214e") no-repeat top center / 100% auto; }
+#screen-zako { background: var(--bands), #000 url("assets/img/zako_background.png?v=20261214f") no-repeat top center / 100% auto; }
 /* ザコ戦も魔王戦と同じ3段：上段＝敵（120〜1075）、中段＝魔法の全体攻撃ゲージの玉（〜1430）、下段＝フッターのメッセージ */
 #screen-zako::before {
   content: "";
@@ -753,7 +754,7 @@ button {
 .zako-msg { font-size: calc(38 * var(--u)); line-height: 1.45; }
 
 /* ---------- 6. 魔王戦 ---------- */
-#screen-boss { background: var(--bands), #000 url("assets/img/boss_background.png?v=20261214e") no-repeat top center / 100% auto; }
+#screen-boss { background: var(--bands), #000 url("assets/img/boss_background.png?v=20261214f") no-repeat top center / 100% auto; }
 /* 3段レイアウト：上段＝魔王（背景画像の 〜1075）、中段＝ひかりの玉、下段＝メッセージ。
    背景画像の下半分（もとのメッセージ窓）は隠して、中段と下段を作り直す */
 #screen-boss::before {
@@ -1199,3 +1200,66 @@ button {
 }
 #orb.full .orb-fallback:not(.slot) { color: transparent; -webkit-text-stroke: 0; }
 #orb.full::after { font-size: calc(56 * var(--u)); z-index: 2; }
+
+/* =========================================================
+   ランキング
+   ========================================================= */
+.title-ranking { display: none; }
+/* ランキングがあるときは「ずかん」と「ランキング」を 横にならべる */
+#screen-title.has-ranking .title-zukan { width: calc(270 * var(--u)); left: calc(50% - 145 * var(--u)); font-size: calc(42 * var(--u)); padding: calc(24 * var(--u)) 0; white-space: nowrap; }
+#screen-title.has-ranking .title-ranking {
+  display: block; position: absolute; top: calc(1110 * var(--u));
+  left: calc(50% + 145 * var(--u)); transform: translateX(-50%);
+  width: calc(270 * var(--u)); font-size: calc(42 * var(--u)); padding: calc(24 * var(--u)) 0; text-align: center; white-space: nowrap;
+}
+#screen-title.has-ranking .title-ranking:active { transform: translate(-50%, calc(8 * var(--u))); }
+
+.result-rank { display: flex; flex-direction: column; align-items: center; gap: calc(8 * var(--u)); }
+.result-rank[hidden] { display: none; }
+.result-rank .fc-button { font-size: calc(42 * var(--u)); padding: calc(12 * var(--u)) calc(40 * var(--u)); background: #a00028; }
+.result-rank .fc-button:disabled { opacity: .6; }
+.result-rank-msg { font-size: calc(32 * var(--u)); color: #ffd23c; text-align: center; white-space: nowrap; max-width: calc(1000 * var(--u)); overflow: hidden; }
+
+#screen-ranking {
+  background:
+    var(--bands),
+    repeating-linear-gradient(0deg, transparent 0 calc(62 * var(--u)), rgba(0,0,0,.25) calc(62 * var(--u)) calc(64 * var(--u))),
+    #2a0040;
+}
+.rank-periods {
+  position: absolute; left: calc(40 * var(--u)); right: calc(40 * var(--u)); top: calc(390 * var(--u));
+  display: flex; justify-content: center; gap: calc(20 * var(--u));
+}
+.rank-period {
+  font-size: calc(34 * var(--u)); padding: calc(4 * var(--u)) calc(36 * var(--u));
+  color: #889; background: #000; border: calc(5 * var(--u)) solid #556; border-radius: calc(40 * var(--u));
+}
+.rank-period.on { color: #000; background: #ffd23c; border-color: #fff; }
+.rank-list {
+  position: absolute; left: calc(40 * var(--u)); right: calc(40 * var(--u));
+  top: calc(475 * var(--u)); bottom: calc(560 * var(--u));
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: rgba(0,0,0,.75); border: calc(6 * var(--u)) solid #fff; border-radius: calc(14 * var(--u));
+  padding: calc(10 * var(--u)) calc(20 * var(--u));
+}
+.rank-row {
+  display: grid; grid-template-columns: calc(110 * var(--u)) 1fr auto; align-items: center;
+  font-size: calc(40 * var(--u)); padding: calc(8 * var(--u)) 0;
+  border-bottom: calc(3 * var(--u)) dotted #556; color: #fff;
+}
+.rank-row .rank-no { color: #ffd23c; font-weight: bold; }
+.rank-row .rank-score { font-variant-numeric: tabular-nums; font-weight: bold; }
+.rank-row.top1 .rank-no { color: #ffe066; } .rank-row.top2 .rank-no { color: #d8e4f0; } .rank-row.top3 .rank-no { color: #e0a060; }
+.rank-row.mine { background: rgba(255,210,60,.25); }
+.rank-note { text-align: center; color: #ccd; font-size: calc(36 * var(--u)); padding: calc(60 * var(--u)) 0; line-height: 1.5; }
+.rank-foot {
+  position: absolute; left: calc(40 * var(--u)); right: calc(40 * var(--u)); bottom: calc(300 * var(--u));
+  display: flex; flex-direction: column; align-items: center; gap: calc(14 * var(--u));
+}
+.rank-me { font-size: calc(36 * var(--u)); color: #fff; }
+.rank-delete {
+  font-size: calc(32 * var(--u)); padding: calc(6 * var(--u)) calc(30 * var(--u));
+  color: #fff; background: #000; border: calc(5 * var(--u)) solid #889; border-radius: calc(12 * var(--u));
+}
+.rank-privacy { font-size: calc(30 * var(--u)); color: #9cf; }
+

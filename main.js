@@ -2533,6 +2533,98 @@ function setMelonBubble(screenName) {
 }
 function setupFooterBanner() { setMelonBubble(current || 'title'); }
 
+/* =========================================================
+   スコアランキング（Supabase）。データベースの設定は supabase/ranking.sql
+   ・URL と KEY（Supabase の Project URL と anon public キー）が空のあいだは、ランキングのボタンを出さない
+   ・通信は fetch だけ。TIMEOUT_MS で打ち切り、失敗しても ゲームは そのまま進む
+   ・なまえは「ゆうしゃ＋数字4けた」を じどうで決める（自由入力なし）。デバッグモードでは 登録しない
+   ========================================================= */
+const RANKING = {
+  ENABLED: true,                 // false にすると ランキングを まるごと止める
+  URL: '',                       // 例：'https://xxxxxxxx.supabase.co'
+  KEY: '',                       // anon public キー（公開してよいキー。書きこみは 関数の チェックを通ったものだけ）
+  TIMEOUT_MS: 5000,
+  LIMIT: 50,                     // 1ページに出す人数
+  RETRY_MAX: 3,                  // 送れなかった記録を 送り直す回数
+  PRIVACY_URL: 'privacy.html',
+};
+const LS_RANK_NAME = 'qq_rankName';       // ゆうしゃ＋数字4けた
+const LS_RANK_SECRET = 'qq_rankSecret';   // 自分の記録を消すための 合言葉（この端末だけ）
+const LS_RANK_PENDING = 'qq_rankPending'; // 送れなかった記録（あとで送り直す）
+const rankingReady = () => RANKING.ENABLED && !!RANKING.URL && !!RANKING.KEY;
+
+const ranking = {
+  name() {
+    let n = localStorage.getItem(LS_RANK_NAME);
+    if (!/^ゆうしゃ[0-9]{4}$/.test(n || '')) {
+      n = `ゆうしゃ${String(rand(10000)).padStart(4, '0')}`;
+      localStorage.setItem(LS_RANK_NAME, n);
+    }
+    return n;
+  },
+  secret() {
+    let s = localStorage.getItem(LS_RANK_SECRET);
+    if (!/^[0-9a-f]{32}$/.test(s || '')) {
+      const b = new Uint8Array(16);
+      crypto.getRandomValues(b);
+      s = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem(LS_RANK_SECRET, s);
+    }
+    return s;
+  },
+  // Supabase の関数（RPC）を呼ぶ。つながらない・おそい・サーバーのエラーは 例外にする
+  async rpc(fn, body) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), RANKING.TIMEOUT_MS);
+    try {
+      const res = await fetch(`${RANKING.URL}/rest/v1/rpc/${fn}`, {
+        method: 'POST',
+        headers: { apikey: RANKING.KEY, Authorization: `Bearer ${RANKING.KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  },
+  // 記録を送る。返り値：{ ok, rank_all, rank_week } ／ { ok:false, error }（サーバーが ことわった）。つながらないときは 例外
+  submit(entry) {
+    return this.rpc('qq_submit_score', {
+      p_mode: entry.mode, p_name: this.name(), p_score: entry.score,
+      p_play_sec: entry.playSec, p_start_level: entry.startLevel, p_secret: this.secret(),
+    });
+  },
+  top(mode, period) {
+    return this.rpc('qq_top_scores', { p_mode: mode, p_period: period, p_limit: RANKING.LIMIT, p_secret: this.secret() });
+  },
+  deleteMine() {
+    return this.rpc('qq_delete_mine', { p_secret: this.secret() });
+  },
+  // 送れなかった記録：端末に ためておき、次に リザルト／ランキングを開いたとき 送り直す（RETRY_MAX 回まで）
+  readPending() {
+    try { const a = JSON.parse(localStorage.getItem(LS_RANK_PENDING) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  },
+  writePending(list) { localStorage.setItem(LS_RANK_PENDING, JSON.stringify(list.slice(-5))); },
+  queue(entry) { this.writePending([...this.readPending(), { ...entry, tries: 0 }]); },
+  async flushPending() {
+    if (!rankingReady() || debug.on) return;
+    const rest = [];
+    for (const e of this.readPending()) {
+      try { await this.submit(e); } catch (err) { if (e.tries + 1 < RANKING.RETRY_MAX) rest.push({ ...e, tries: e.tries + 1 }); }
+    }
+    this.writePending(rest);
+  },
+};
+const RANK_MODE_LABEL = { clear: 'クリアスコア', damage: 'まおうダメージ' };
+const RANK_ERROR_TEXT = {
+  cooldown: 'すこし まってから おくってね',
+  daily: 'きょうは もう おくれません',
+  score: 'この きろくは のせられません',
+  time: 'この きろくは のせられません',
+};
+
 const SHARE = {
   GAME_URL: 'https://goisnoun.github.io/quick-quest/',
   X_URL: 'https://twitter.com/intent/tweet',
@@ -2686,6 +2778,54 @@ screens.result = {
     this.best = Math.max(best, total);
     phase.on($('#btn-to-title'), 'click', () => go('title'));
     phase.on($('#btn-share'), 'click', () => this.share());
+    this.setupRanking();
+  },
+
+  // ランキングに のせる：ふつうのモードは クリアしたときの スコア、ダメージ競争は 総ダメージ
+  setupRanking() {
+    const row = $('#result-rank');
+    const entry = state.damageMode ? { mode: 'damage', score: state.bossDamage }
+      : state.bossCleared ? { mode: 'clear', score: this.total } : null;
+    row.hidden = !rankingReady() || debug.on || !entry || !(entry.score > 0);
+    if (row.hidden) return;
+    ranking.flushPending();
+    Object.assign(entry, { playSec: Math.round(state.playSec * 10) / 10, startLevel: state.startLevel });
+    const btn = $('#btn-rank-send');
+    const msg = $('#result-rank-msg');
+    btn.disabled = false;
+    btn.textContent = 'ランキングに のせる';
+    msg.textContent = `なまえは「${ranking.name()}」（じどうで きまるよ）`;
+    let sent = false;
+    phase.on(btn, 'click', async () => {
+      if (sent) { screens.ranking.mode = entry.mode; go('ranking'); return; }
+      btn.disabled = true;
+      btn.textContent = 'おくっています…';
+      try {
+        const r = await ranking.submit(entry);
+        if (current !== 'result') return;
+        if (r && r.ok) {
+          sent = true;
+          msg.textContent = `${ranking.name()}：${RANK_MODE_LABEL[entry.mode]} ぜんたい ${r.rank_all}い／こんしゅう ${r.rank_week}い！`;
+          btn.textContent = 'ランキングを みる';
+          analytics.event('ranking_submit', { mode: entry.mode, result: 'ok', rank_all: r.rank_all });
+        } else {
+          msg.textContent = RANK_ERROR_TEXT[r && r.error] || 'この きろくは のせられません';
+          btn.textContent = 'ランキングに のせる';
+          analytics.event('ranking_submit', { mode: entry.mode, result: (r && r.error) || 'rejected' });
+          return; // ことわられたら ボタンは おせないまま
+        }
+      } catch (err) {
+        ranking.queue(entry);
+        if (current !== 'result') return;
+        msg.textContent = 'いまは つながりません。あとで じどうで おくるね';
+        btn.textContent = 'ランキングに のせる';
+        analytics.event('ranking_submit', { mode: entry.mode, result: 'offline' });
+        return;
+      }
+      btn.disabled = false;
+      fitText(msg, msg);
+    });
+    fitText(msg, msg);
   },
 
   // SNSへ公開：テキストだけ（URL は文の最後に入っている）。Web Share API が使えればそれで、
@@ -2714,11 +2854,73 @@ screens.howto = {
   },
 };
 
+screens.ranking = {
+  mode: 'clear',
+  period: 'week',
+  enter() {
+    heroHud('ranking');
+    $$('.rank-mode').forEach((b) => phase.on(b, 'click', () => { this.mode = b.dataset.mode; this.load(); }));
+    $$('.rank-period').forEach((b) => phase.on(b, 'click', () => { this.period = b.dataset.period; this.load(); }));
+    phase.on($('#btn-ranking-back'), 'click', () => go('title'));
+    const del = $('#btn-rank-delete');
+    del.textContent = 'じぶんの きろくを けす';
+    del.disabled = false;
+    let armed = 0;
+    phase.on(del, 'click', async () => {
+      // 2回おして けす（まちがって 消さないように）
+      if (performance.now() - armed > 3000) { armed = performance.now(); del.textContent = 'もういちど おすと けします'; return; }
+      armed = 0;
+      del.disabled = true;
+      try {
+        const n = await ranking.deleteMine();
+        localStorage.removeItem(LS_RANK_PENDING);
+        del.textContent = n > 0 ? `${n}けん けしました` : 'けす きろくは ありません';
+        if (current === 'ranking') this.load();
+      } catch (err) {
+        del.textContent = 'いまは つながりません';
+        del.disabled = false;
+      }
+    });
+    $('#rank-me').textContent = `あなたの なまえ：${ranking.name()}`;
+    ranking.flushPending();
+    this.load();
+  },
+  async load() {
+    $$('.rank-mode').forEach((b) => b.classList.toggle('on', b.dataset.mode === this.mode));
+    $$('.rank-period').forEach((b) => b.classList.toggle('on', b.dataset.period === this.period));
+    const list = $('#rank-list');
+    const ticket = this.ticket = {};
+    list.innerHTML = '<p class="rank-note">よみこみちゅう…</p>';
+    let rows;
+    try {
+      rows = await ranking.top(this.mode, this.period);
+    } catch (err) {
+      if (this.ticket === ticket && current === 'ranking') list.innerHTML = '<p class="rank-note">いまは ランキングに つながりません<br>じかんを おいて また みてね</p>';
+      return;
+    }
+    if (this.ticket !== ticket || current !== 'ranking') return;
+    list.innerHTML = '';
+    if (!Array.isArray(rows) || !rows.length) {
+      list.innerHTML = `<p class="rank-note">${this.period === 'week' ? 'こんしゅうの きろくは まだ ありません' : 'きろくは まだ ありません'}</p>`;
+      return;
+    }
+    rows.forEach((r) => {
+      const li = document.createElement('div');
+      li.className = `rank-row${r.mine ? ' mine' : ''}${r.rank <= 3 ? ` top${r.rank}` : ''}`;
+      li.innerHTML = '<span class="rank-no"></span><span class="rank-name"></span><span class="rank-score"></span>';
+      li.children[0].textContent = `${r.rank}`;
+      li.children[1].textContent = r.name;
+      li.children[2].textContent = Number(r.score).toLocaleString();
+      list.appendChild(li);
+    });
+  },
+};
+
 screens.zukan = {
   tab: 'chara',
   enter() {
     heroHud('zukan');
-    $$('.zukan-tab').forEach((b) => phase.on(b, 'click', () => this.show(b.dataset.tab)));
+    $$('#screen-zukan .zukan-tab').forEach((b) => phase.on(b, 'click', () => this.show(b.dataset.tab)));
     phase.on($('#btn-zukan-back'), 'click', () => go('title'));
     phase.on($('#zukan-detail'), 'click', () => { $('#zukan-detail').hidden = true; });
     this.show(this.tab);
@@ -2726,7 +2928,7 @@ screens.zukan = {
 
   show(tab) {
     this.tab = tab;
-    $$('.zukan-tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    $$('#screen-zukan .zukan-tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
     $('#zukan-detail').hidden = true;
     $('#zukan-grid').classList.toggle('monster', tab === 'monster');
     if (tab === 'monster') this.showMonsters();
@@ -2930,6 +3132,9 @@ async function boot() {
     go('hero');
   });
   zukanBtn.addEventListener('click', () => go('zukan'));
+  // ランキング：設定（URL・KEY）があるときだけ ボタンを出す
+  $('#screen-title').classList.toggle('has-ranking', rankingReady());
+  $('#btn-title-ranking').addEventListener('click', () => go('ranking'));
   $('#btn-title-howto').addEventListener('click', () => go('howto'));
   setupFooterBanner();
   setupKonami();
