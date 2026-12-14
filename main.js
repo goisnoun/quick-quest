@@ -2487,14 +2487,13 @@ function bonusSize(b) {
 const bonusScore = (b) => SCORE.PARTY_BONUS[bonusSize(b)] || 0;
 
 // SNSへ公開（テキストのみ）
-/* フッターのメロン課長の吹き出し：画面ごとに 文字と飛び先（note 記事）を変える。
-   URL は記事が公開されたら ここだけ差し替える（今は仮で どれも メロン課長の note のトップ） */
+/* フッターのメロン課長の吹き出し：画面ごとに 文字と飛び先（note 記事）を変える。飛び先は ここで管理する */
 const NOTE_URL = {
-  TOP: 'https://note.com/melonmask',      // 詳しくはこの記事（ゲームの紹介）
-  STORY: 'https://note.com/melonmask',    // 開発実話
-  ZUKAN: 'https://note.com/melonmask',    // 図鑑の作り方
-  BOSS: 'https://note.com/melonmask',     // 魔王戦の苦労話
-  SUPPORT: 'https://note.com/melonmask',  // 応援
+  TOP: 'https://note.com/melonmask/n/nd081ad6c72b8',      // あそびかた（タイトル画面）
+  STORY: 'https://note.com/melonmask/n/n350497b1b38c',    // 復活記 前編（あそびかた画面）
+  ZUKAN: 'https://note.com/melonmask/n/nc509067b6415',    // 復活記 後編（ずかん）
+  BOSS: 'https://note.com/melonmask/n/nc509067b6415',     // 復活記 後編（魔王戦）
+  SUPPORT: 'https://note.com/melonmask/n/n175b930c92d4',  // 応援記事（リザルト）
 };
 const MELON_BUBBLE = {
   title:  { text: '詳しくはこの記事っす', url: NOTE_URL.TOP },
