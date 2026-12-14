@@ -1954,7 +1954,8 @@ function setElemHint(sel, jp, show, keysOverride = null) {
   name.textContent = keys.map((k) => `${ELEMENTS[k].color}（${ELEMENTS[k].element}）`).join('\n');
   fitText(name, name);
 }
-const RESIST_CYCLE_MS = 900;    // オニキングの耐性アイコンを切りかえる間隔
+const RESIST_CYCLE_MS = 900;
+const DMG_COUNT_RATE = 3;       // ダメージ競争の そうダメージのカウントアップの速さ（大きいほど 早く追いつく）    // オニキングの耐性アイコンを切りかえる間隔
 const BOSS_BAND_STEP = 10;      // band に Lv が書かれていない姿は、ひとつ前の姿の開始Lv＋この値から
 const bossHitUrl = (family) => enemyUrl(`boss${family}_hit.png`); // 被弾画像（無い系統は白く光らせる）
 // 画像がまだ無い系統は、ほかの系統の同じ段階の絵で代用する（素材が来たら自動で本物に切り替わる）
@@ -2041,6 +2042,11 @@ screens.boss = {
   enter() {
     // 出る魔王はランの開始Lv（クリア回数+1）で決まる。道中のレベルでは変わらない。現代の勇者なら メタル版（ランダム）
     this.endless = isDamageMode(); // ダメージ競争モード：HP は無限（倒れない）
+    // ダメージ競争：そうダメージを 大きく カウントアップで見せる。自己ベストを こえたら「ハイスコア更新中！」
+    this.shownDamage = 0;
+    this.bestDamageBefore = parseInt(localStorage.getItem(LS_BEST_DAMAGE), 10) || 0;
+    $('#screen-boss').classList.toggle('endless', this.endless);
+    $('#boss-best').hidden = true;
     const { fam, form } = this.endless ? metalBoss() : bossForLevel(state.startLevel);
     this.form = form;
     this.data = form.data;
@@ -2139,10 +2145,9 @@ screens.boss = {
       this.running = true;
       $('#boss-appear').classList.remove('on');
       if (!this.camera) $('#orb').classList.add('no-camera');
-      // カメラの許可などのあと、制限時間は 自動では動かさない。最初に魔王をタップしたら動きだす
-      this.waitTap = true;
-      $('.boss-count').classList.add('paused');
-      setMsg('#boss-msg', 'まおうを タップして たたかい かいし！\nゲージが たまったら ひかりの玉を タップ！');
+      // 魔王戦の制限時間は 自動で動きだす（大魔法のあとの再開だけ タップで）
+      setMsg('#boss-msg', 'れんだで こうげき！\nゲージが たまったら ひかりの玉を タップ！');
+      if (this.endless) phase.loop((dt) => { this.tickDamageCount(dt); return true; }); // カウントアップは 決着のあとも 続ける
       phase.loop((dt) => {
         if (this.done) return false;
         if (!this.superBusy && !this.waitTap) this.timeLeft = Math.max(0, this.timeLeft - dt);
@@ -2442,11 +2447,25 @@ screens.boss = {
     if (this.endless) {
       // 最大ダメージモード：HP は ∞。バーは減らさず、与えた総ダメージを出す
       $('#boss-hp-lost').style.width = '0%';
-      $('#boss-hp-text').textContent = `∞　そうダメージ ${state.bossDamage.toLocaleString()}`;
+      this.drawDamageCount();
       return;
     }
     $('#boss-hp-lost').style.width = `${(1 - this.hp / this.maxHp) * 100}%`;
     $('#boss-hp-text').textContent = `${Math.max(0, Math.ceil(this.hp))} / ${this.maxHp}`;
+  },
+  // ダメージ競争：表示中の数字（shownDamage）を そうダメージまで カウントアップして出す
+  drawDamageCount() {
+    $('#boss-hp-text').innerHTML = '<small>そうダメージ</small><b></b>';
+    $('#boss-hp-text b').textContent = Math.round(this.shownDamage).toLocaleString();
+    const best = this.bestDamageBefore > 0 && this.shownDamage > this.bestDamageBefore;
+    $('#boss-best').hidden = !best;
+  },
+  tickDamageCount(dt) {
+    const target = state.bossDamage;
+    if (this.shownDamage >= target) return;
+    // のこりの差の 分だけ すばやく（最低でも 1秒に 600 ずつ）ふやす
+    this.shownDamage = Math.min(target, this.shownDamage + Math.max((target - this.shownDamage) * dt * DMG_COUNT_RATE, 600 * dt));
+    this.drawDamageCount();
   },
   updateCount() {
     $('#boss-count').textContent = this.timeLeft.toFixed(1);
