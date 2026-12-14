@@ -1954,8 +1954,8 @@ function setElemHint(sel, jp, show, keysOverride = null) {
   name.textContent = keys.map((k) => `${ELEMENTS[k].color}（${ELEMENTS[k].element}）`).join('\n');
   fitText(name, name);
 }
-const RESIST_CYCLE_MS = 900;
-const DMG_COUNT_RATE = 3;       // ダメージ競争の そうダメージのカウントアップの速さ（大きいほど 早く追いつく）    // オニキングの耐性アイコンを切りかえる間隔
+const RESIST_CYCLE_MS = 900;    // オニキングの耐性アイコンを切りかえる間隔
+const DMG_COUNT_RATE = 3;       // ダメージ競争の そうダメージのカウントアップの速さ（大きいほど 早く追いつく）
 const BOSS_BAND_STEP = 10;      // band に Lv が書かれていない姿は、ひとつ前の姿の開始Lv＋この値から
 const bossHitUrl = (family) => enemyUrl(`boss${family}_hit.png`); // 被弾画像（無い系統は白く光らせる）
 // 画像がまだ無い系統は、ほかの系統の同じ段階の絵で代用する（素材が来たら自動で本物に切り替わる）
