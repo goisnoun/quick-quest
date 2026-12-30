@@ -1,13 +1,13 @@
 // 通信なしでも遊べるように、ゲームに要るファイルの一覧を集めて sw.js に渡す（保存は sw.js）
 (() => {
 // 画面を開いただけでは読み込まれない絵（main.js・qq-data.js のデータから作る。キャラや敵を足せば自動で入る）。
-// 背景（allFieldBgs）は起動中に見つかるので、一覧は保存する直前に作る
+// 背景（allFieldBgs）は起動中に見つかるので、一覧は保存する直前に作る。かならず使う背景・敵を先に、数の多いキャラは最後に
 const extra = () => DATA ? [
-  ...DATA.characters.flatMap(c => [spriteUrl(c.no, 1), spriteUrl(c.no, 2)]),
   ...[...ZAKO_LOOKS, METAL_LOOK].flatMap(t => [...t.imgs, ...Object.values(t.hitImgs || {})]).map(enemyUrl),
   ...buildBossFamilies().flatMap(f => [...f.forms.map(fm => enemyUrl(`${fm.data.move}.png`)), bossHitUrl(f.family),
     ...(BOSS_IMG_FALLBACK[f.family] ? f.forms.map(fm => enemyUrl(`boss${BOSS_IMG_FALLBACK[f.family]}_${fm.form}.png`)) : [])]),
   ...Object.values(ELEMENTS).map(x => asset(`assets/img/attr-${x.attr}.png`)), ...Object.values(IMG), ...allFieldBgs(), 'privacy.html',
+  ...DATA.characters.flatMap(c => [spriteUrl(c.no, 1), spriteUrl(c.no, 2)]),
 ] : [];
 (() => {
   if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
